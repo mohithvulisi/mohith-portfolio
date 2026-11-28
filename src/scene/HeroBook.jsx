@@ -5,9 +5,12 @@ import {
   BoxGeometry,
   CanvasTexture,
   Color,
+  CylinderGeometry,
+  DoubleSide,
   Euler,
   FrontSide,
   LinearFilter,
+  LinearMipmapLinearFilter,
   Matrix4,
   MeshBasicMaterial,
   MeshLambertMaterial,
@@ -36,18 +39,15 @@ import { COVER_WINDOW, renderBackCoverArt, renderCoverArt, renderSpineArt } from
 import { qualitySettings } from "../utils/device";
 import { sfx } from "../audio/sfx";
 
-const GLOW = new Color(0.12, 1.0, 0.52);
+const GLOW = new Color(0.14, 0.96, 0.56);
 const W = BOOK.pageW;
 const H = BOOK.pageH;
 const LEAF_T = BOOK.blockT / Math.max(book.leafCount, 1);
 
-// Stack bookkeeping: item 0 = front cover, 1..n = leaves, n+1 = back cover.
 const ITEM_T = [BOOK.coverT, ...Array.from({ length: book.leafCount }, () => LEAF_T), BOOK.coverT];
 const BOTTOM_LEFT = ITEM_T.map((_, j) => ITEM_T.slice(j + 1).reduce((a, b) => a + b, 0));
 const BOTTOM_RIGHT = ITEM_T.map((_, j) => ITEM_T.slice(0, j).reduce((a, b) => a + b, 0));
 
-// Hinge height while turning: rise to the taller stack, then settle on the
-// destination. Keeps a leaf from cutting through the stack it lands on.
 const hingeCentre = (j, p) => {
   const left = BOTTOM_LEFT[j] + ITEM_T[j] / 2;
   const right = BOTTOM_RIGHT[j] + ITEM_T[j] / 2;
@@ -64,15 +64,15 @@ const textureFrom = (canvas, srgb) => {
   const texture = new CanvasTexture(canvas);
   if (srgb) texture.colorSpace = SRGBColorSpace;
   texture.anisotropy = 16;
-  texture.generateMipmaps = false;
-  texture.minFilter = LinearFilter;
+  texture.generateMipmaps = true;
+  texture.minFilter = LinearMipmapLinearFilter;
   texture.magFilter = LinearFilter;
   texture.needsUpdate = true;
   return texture;
 };
 
-// R = spot varnish (clearcoat), G = roughness, B = metalness: one texture, three
-// slots. A warm band sweeps across the foil (emissive mask) when uGlint passes.
+// R = spot varnish (clearcoat), G = roughness, B = metalness.
+// Warm metallic glint sweeps cleanly across the gold foil mask without tinting it green.
 const physicalFrom = (art, glint) => {
   const orm = textureFrom(art.orm, false);
   const material = new MeshPhysicalMaterial({
@@ -84,9 +84,9 @@ const physicalFrom = (art, glint) => {
     emissiveMap: textureFrom(art.emissive, true),
     roughness: 1,
     metalness: 1,
-    envMapIntensity: 2.4, // the foil needs the room's highlights to read as gold
+    envMapIntensity: 2.8,
     clearcoat: 1,
-    clearcoatRoughness: 0.16,
+    clearcoatRoughness: 0.14,
     emissive: GLOW,
     emissiveIntensity: 0,
     toneMapped: false
@@ -101,12 +101,12 @@ const physicalFrom = (art, glint) => {
          #ifdef USE_EMISSIVEMAP
            float foil = texture2D( emissiveMap, vEmissiveMapUv ).r;
            float sweep = ( vEmissiveMapUv.x * 0.55 + ( 1.0 - vEmissiveMapUv.y ) ) * 0.66;
-           float band = 1.0 - smoothstep( 0.0, 0.08, abs( sweep - uGlint ) );
-           totalEmissiveRadiance += vec3( 1.0, 0.84, 0.52 ) * foil * band * 2.4;
+           float band = 1.0 - smoothstep( 0.0, 0.085, abs( sweep - uGlint ) );
+           totalEmissiveRadiance += vec3( 1.0, 0.85, 0.52 ) * foil * band * 2.2;
          #endif`
       );
   };
-  material.customProgramCacheKey = () => "foil-cover";
+  material.customProgramCacheKey = () => "foil-cover-v2";
   return material;
 };
 
@@ -118,7 +118,6 @@ const HALO_VERTEX = /* glsl */ `
   }
 `;
 
-// Soft emerald glow around the spine's outline, standing in for a bloom pass.
 const HALO_FRAGMENT = /* glsl */ `
   uniform float uIntensity;
   uniform vec3 uColor;
@@ -129,9 +128,9 @@ const HALO_FRAGMENT = /* glsl */ `
     vec2 p = (vUv - 0.5) * 2.0 * uHalf;
     vec2 d = abs(p) - uCore;
     float dist = length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
-    float outside = smoothstep(-0.015, 0.02, dist);
+    float outside = smoothstep(-0.012, 0.022, dist);
     float r = max(dist, 0.0);
-    float glow = exp(-r * 5.5) * 0.55 + exp(-r * 20.0) * 0.7;
+    float glow = exp(-r * 6.0) * 0.48 + exp(-r * 22.0) * 0.62;
     gl_FragColor = vec4(uColor, glow * outside * uIntensity);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -140,20 +139,20 @@ const HALO_FRAGMENT = /* glsl */ `
 
 const makeBlockMaterial = () => {
   const uniforms = { uStripes: { value: 60 } };
-  const material = new MeshLambertMaterial({ color: "#efe7d4" });
+  const material = new MeshLambertMaterial({ color: "#eee5d2" });
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying float vBlockZ;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvBlockZ = position.z;");
+      .replace("#include <common>", "#include <common>\nvarying float vBlockZ;\nvarying vec3 vBlockPos;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvBlockZ = position.z;\nvBlockPos = position;");
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying float vBlockZ;\nuniform float uStripes;")
+      .replace("#include <common>", "#include <common>\nvarying float vBlockZ;\nvarying vec3 vBlockPos;\nuniform float uStripes;")
       .replace(
         "#include <color_fragment>",
-        "#include <color_fragment>\nfloat stripe = fract((vBlockZ + 0.5) * uStripes);\ndiffuseColor.rgb *= 0.84 + 0.16 * smoothstep(0.1, 0.45, stripe);"
+        "#include <color_fragment>\nfloat stripe = fract((vBlockZ + 0.5) * uStripes);\nfloat edgeShade = 0.92 + 0.08 * smoothstep(-0.5, 0.4, vBlockPos.z);\ndiffuseColor.rgb *= edgeShade * (0.83 + 0.17 * smoothstep(0.12, 0.48, stripe));"
       );
   };
-  material.customProgramCacheKey = () => "page-block";
+  material.customProgramCacheKey = () => "page-block-v2";
   material.userData.uniforms = uniforms;
   return material;
 };
@@ -166,8 +165,7 @@ const REEL_VERTEX = /* glsl */ `
   }
 `;
 
-// The reel printed as a live screentone: 45° AM halftone sampled per cell,
-// solid ink in the shadows, the red title kept as vermilion dots.
+// Clean high-contrast editorial black-and-white film reel with subtle warm highlights.
 const REEL_FRAGMENT = /* glsl */ `
   uniform sampler2D uVideo;
   uniform float uHasVideo;
@@ -180,41 +178,53 @@ const REEL_FRAGMENT = /* glsl */ `
   vec3 procedural(vec2 uv) {
     vec2 c = uv - 0.5;
     c.x *= uAspect;
-    float ang = atan(c.y, c.x);
     float rad = length(c);
-    float rays = 0.5 + 0.5 * sin(ang * 22.0 + uTime * 0.7);
-    float ring = 0.5 + 0.5 * sin(rad * 16.0 - uTime * 1.8);
-    return vec3(mix(ring, rays, 0.55) * smoothstep(0.95, 0.05, rad));
+    float ring = 0.5 + 0.5 * sin(rad * 10.0 - uTime * 1.1);
+    return vec3(mix(0.25, 0.85, ring) * smoothstep(0.95, 0.08, rad));
   }
 
   void main() {
-    float cells = 64.0;
-    vec2 g = vec2(vUv.x * uAspect, vUv.y) * cells;
-    vec2 r = vec2(g.x + g.y, g.x - g.y) * 0.70710678;
-    vec2 cell = floor(r) + 0.5;
-    vec2 f = r - cell;
-    vec2 cg = vec2(cell.x + cell.y, cell.x - cell.y) * 0.70710678 / cells;
-    vec2 sampleUv = clamp(vec2(cg.x / uAspect, cg.y), 0.0, 1.0);
+    vec2 sampleUv = clamp(vUv, 0.0, 1.0);
     vec3 src = uHasVideo > 0.5 ? texture2D(uVideo, uCrop.zw + sampleUv * uCrop.xy).rgb : procedural(sampleUv);
     float l = dot(src, vec3(0.2126, 0.7152, 0.0722));
-    l = smoothstep(0.03, 0.8, pow(clamp(l, 0.0, 1.0), 0.4545));
-    float radius = sqrt((1.0 - l) / 3.14159);
-    float d = length(f);
-    float inkAmount = 1.0 - smoothstep(radius - 0.07, radius + 0.07, d);
-    inkAmount = max(inkAmount, 1.0 - step(0.05, l));
-    float red = clamp((src.r - max(src.g, src.b)) * 4.0, 0.0, 1.0);
-    vec3 paper = vec3(0.87, 0.83, 0.74);
-    vec3 ink = vec3(0.005, 0.028, 0.02);
-    vec3 shu = vec3(0.78, 0.1, 0.045);
-    vec3 col = mix(paper, ink, inkAmount);
-    col = mix(col, shu, red * (1.0 - smoothstep(0.55, 0.64, d)));
+    l = smoothstep(0.04, 0.92, pow(clamp(l, 0.0, 1.0), 0.85));
+    vec3 shadow = vec3(0.055, 0.052, 0.048);
+    vec3 paper = vec3(0.95, 0.92, 0.86);
+    vec3 col = mix(shadow, paper, l);
     vec2 e = min(vUv, 1.0 - vUv);
-    col *= 0.72 + 0.28 * smoothstep(0.0, 0.08, min(e.x / uAspect * 2.0, e.y));
+    col *= 0.86 + 0.14 * smoothstep(0.0, 0.06, min(e.x / uAspect * 2.0, e.y));
     gl_FragColor = vec4(col * uBrightness, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
 `;
+
+// Slightly curved spine geometry + matching curved label plane so they hug flush.
+const createRoundedSpineGeometry = () => {
+  const g = new BoxGeometry(BOOK.spineT, BOOK.coverH, 1, 1, 1, 12);
+  const pos = g.attributes.position;
+  for (let i = 0; i < pos.count; i += 1) {
+    const x = pos.getX(i);
+    const z = pos.getZ(i);
+    if (x > 0) {
+      const arch = Math.cos(z * Math.PI) * 0.012;
+      pos.setX(i, x + arch);
+    }
+  }
+  g.computeVertexNormals();
+  return g;
+};
+
+const createRoundedSpinePlane = () => {
+  const g = new PlaneGeometry(1, BOOK.coverH, 12, 1);
+  const pos = g.attributes.position;
+  for (let i = 0; i < pos.count; i += 1) {
+    const x = pos.getX(i); // -0.5 .. 0.5 (maps to -Z..+Z after PI/2 Y-rotation)
+    pos.setZ(i, Math.cos(x * Math.PI) * 0.012);
+  }
+  g.computeVertexNormals();
+  return g;
+};
 
 const VIDEO_PHASES = new Set([PHASE.CAMERA_DOLLY, PHASE.COVER_INSPECT, PHASE.BOOK_OPEN, PHASE.RETURN_TO_SHELF]);
 
@@ -230,6 +240,7 @@ export function HeroBook() {
   const leftBlock = useRef();
   const rightBlock = useRef();
   const spine = useRef();
+  const ribbon = useRef();
   const glowLight = useRef();
   const halo = useRef();
 
@@ -267,14 +278,16 @@ export function HeroBook() {
   const parts = useMemo(() => {
     const leafGeometry = createLeafGeometry();
     const leaves = Array.from({ length: book.leafCount }, () => createPageMaterial(manager.blank));
-    // the inside of the front cover rests on the right, so its gutter curves the other way
     const frontInner = createPageMaterial(manager.blank, { bulge: -GUTTER_BULGE });
     const backInner = createPageMaterial(manager.blank);
     const turnShadow = new Vector4(0, 0, 0, 0.08);
     [...leaves, frontInner, backInner].forEach((m) => {
       m.userData.uniforms.uTurnShadow.value = turnShadow;
     });
-    const cloth = new MeshStandardMaterial({ color: "#0b4a37", roughness: 0.85, emissive: GLOW, emissiveIntensity: 0 });
+    const cloth = new MeshStandardMaterial({ color: "#083a2b", roughness: 0.84, emissive: GLOW, emissiveIntensity: 0 });
+    const headbandMat = new MeshStandardMaterial({ color: "#c9a24a", roughness: 0.5, metalness: 0.35 });
+    const ribbonMat = new MeshStandardMaterial({ color: "#0e5a43", roughness: 0.45, metalness: 0.12, side: DoubleSide });
+    const ribbonTipMat = new MeshStandardMaterial({ color: "#d4ae58", roughness: 0.25, metalness: 0.85, side: DoubleSide });
     const hidden = new MeshBasicMaterial({ visible: false });
     const glint = { value: -1 };
     const coverOuter = physicalFrom(art.cover, glint);
@@ -282,7 +295,7 @@ export function HeroBook() {
     const backOuter = physicalFrom(art.back, glint);
     const haloUniforms = {
       uIntensity: { value: 0 },
-      uColor: { value: new Color(0.16, 1.0, 0.55) },
+      uColor: { value: new Color(0.16, 0.96, 0.56) },
       uHalf: { value: new Vector2(0.75, 1.55) },
       uCore: { value: new Vector2(BOOK.totalT / 2 - 0.02, BOOK.coverH / 2 - 0.02) }
     };
@@ -301,13 +314,13 @@ export function HeroBook() {
       uTime: { value: 0 },
       uAspect: { value: winAspect },
       uCrop: { value: new Vector4(1, 1, 0, 0) },
-      uBrightness: { value: 0.92 }
+      uBrightness: { value: 0.96 }
     };
     const reel = new ShaderMaterial({ uniforms: reelUniforms, vertexShader: REEL_VERTEX, fragmentShader: REEL_FRAGMENT, side: FrontSide });
     const [bx, by, bw, bh] = art.cover.balloon.rect;
     const balloon = {
       geometry: new PlaneGeometry(bw * BOOK.coverW, bh * BOOK.coverH),
-      material: new MeshStandardMaterial({ map: textureFrom(art.cover.balloon.canvas, true), transparent: true, alphaTest: 0.02, roughness: 0.35 }),
+      material: new MeshStandardMaterial({ map: textureFrom(art.cover.balloon.canvas, true), transparent: true, alphaTest: 0.02, roughness: 0.4 }),
       position: [-BOOK.coverW + (bx + bw / 2) * BOOK.coverW, BOOK.coverH / 2 - (by + bh / 2) * BOOK.coverH]
     };
     return {
@@ -323,10 +336,17 @@ export function HeroBook() {
       haloUniforms,
       haloPlane: new PlaneGeometry(1.5, 3.1),
       cloth,
+      headbandMat,
+      ribbonMat,
+      ribbonTipMat,
       coverBox: [cloth, cloth, cloth, cloth, hidden, hidden],
       coverGeometry: new BoxGeometry(BOOK.coverW, BOOK.coverH, BOOK.coverT),
       facePlane: new PlaneGeometry(BOOK.coverW, BOOK.coverH),
-      spinePlane: new PlaneGeometry(1, BOOK.coverH),
+      spinePlane: createRoundedSpinePlane(),
+      spineGeometry: createRoundedSpineGeometry(),
+      headbandGeo: new CylinderGeometry(0.012, 0.012, BOOK.blockT, 12),
+      ribbonGeo: new PlaneGeometry(0.04, 0.2, 1, 6),
+      ribbonTipGeo: new PlaneGeometry(0.04, 0.028),
       unitBox: new BoxGeometry(1, 1, 1),
       reelPlane: new PlaneGeometry(COVER_WINDOW.w * BOOK.coverW, COVER_WINDOW.h * BOOK.coverH),
       coverOuter,
@@ -340,7 +360,6 @@ export function HeroBook() {
     };
   }, [art, manager]);
 
-  // ── textures → materials ──────────────────────────────────────────────────
   useEffect(() => {
     attachTextures(manager);
     const apply = () => {
@@ -352,7 +371,6 @@ export function HeroBook() {
       parts.backInner.map = manager.get(book.pageCount - 1);
     };
     const off = manager.onChange(apply);
-    // all of this runs behind the loader: no photo inking or uploads later
     manager.warmPhotos();
     [0, 1, 2, 3].forEach((page) => manager.renderNow(page));
     manager.setWindow(useStore.getState().spread);
@@ -365,7 +383,6 @@ export function HeroBook() {
 
   useEffect(() => manager.setPageHeight(pageHeight), [manager, pageHeight]);
 
-  // ── the reel on the cover ─────────────────────────────────────────────────
   useEffect(() => {
     const src = portfolio.media?.reel;
     if (!src) return undefined;
@@ -403,7 +420,6 @@ export function HeroBook() {
         texture.minFilter = LinearFilter;
         texture.magFilter = LinearFilter;
         parts.reelUniforms.uVideo.value = texture;
-        // keep the procedural halftone until frames actually flow (autoplay can be blocked)
         video.addEventListener("playing", () => {
           parts.reelUniforms.uHasVideo.value = 1;
         });
@@ -426,7 +442,6 @@ export function HeroBook() {
     };
   }, [parts]);
 
-  // ── picking & gestures ────────────────────────────────────────────────────
   const scratch = useMemo(
     () => ({
       ndc: new Vector2(),
@@ -463,7 +478,6 @@ export function HeroBook() {
     return ray.intersectPlane(scratch.plane, scratch.hit) ? scratch.hit : null;
   };
 
-  // Which page (and where on it) sits under the pointer.
   const pick = (clientX, clientY) => {
     const { phase, spread } = useStore.getState();
     if (!body.current) return null;
@@ -514,7 +528,7 @@ export function HeroBook() {
     };
 
     const hover = (e) => {
-      const { phase, spread, hoveredHit } = useStore.getState();
+      const { phase, spread, hoveredHit, busy } = useStore.getState();
       if (phase !== PHASE.READING && phase !== PHASE.BOOK_CLOSE) return;
       const spot = pick(e.clientX, e.clientY);
       const hit = hitAt(spot);
@@ -522,8 +536,8 @@ export function HeroBook() {
         useStore.setState({ hoveredHit: hit });
         if (hit) sfx.hover();
       }
-      // near a free edge the page lifts its corner, asking to be dragged
       const nearEdge =
+        !busy &&
         e.pointerType === "mouse" &&
         phase === PHASE.READING &&
         spot &&
@@ -645,7 +659,6 @@ export function HeroBook() {
     };
   }, [gl, camera, raycaster]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // ── per-frame: pose, stack, curl uniforms, glow, highlight, a11y overlay ─
   const frame = useMemo(
     () => ({
       position: new Vector3(),
@@ -716,7 +729,6 @@ export function HeroBook() {
     const st = useStore.getState();
     const time = state.clock.elapsedTime;
 
-    // book root pose along its current path
     const b = motion.book;
     const s = b.s;
     frame.position.lerpVectors(b.from.position, b.to.position, s).addScaledVector(b.arc, Math.sin(Math.PI * s));
@@ -724,7 +736,7 @@ export function HeroBook() {
     frame.quaternion.slerpQuaternions(b.from.quaternion, b.to.quaternion, smoothstep(b.rotWindow[0], b.rotWindow[1], s));
     b.current.position.copy(frame.position);
     b.current.quaternion.copy(frame.quaternion);
-    // held in the hand: it breathes, and turns a little toward the pointer
+
     const holding = !st.reducedMotion && (st.phase === PHASE.COVER_INSPECT || st.phase === PHASE.BOOK_CLOSE);
     const k = 1 - Math.exp(-dt * 3);
     frame.tiltX += ((holding ? -state.pointer.y * 0.09 : 0) - frame.tiltX) * k;
@@ -736,22 +748,18 @@ export function HeroBook() {
     root.current.position.copy(frame.position);
     root.current.quaternion.copy(frame.quaternion);
 
-    // body offset keeps the closed book centred and the open spread on its spine
     const fc = motion.frontCover;
     const bc = motion.backCover;
     const openness = Math.min(fc, 1 - bc);
     body.current.position.x = (BOOK.coverW / 2) * (1 - fc) - (BOOK.coverW / 2) * bc;
     body.current.position.z = (-BOOK.totalT / 2) * (1 - openness);
 
-    // covers
     frontCover.current.position.z = hingeCentre(0, fc);
     frontCover.current.rotation.y = fc * Math.PI;
     const last = ITEM_T.length - 1;
     backCover.current.position.z = hingeCentre(last, bc);
     backCover.current.rotation.y = bc * Math.PI;
 
-    // leaves; a leaf in the air takes its slab with it, so the paper blocks
-    // only count leaves resting on their side
     let leftT = 0;
     let rightT = 0;
     let shadowStrength = 0;
@@ -788,38 +796,44 @@ export function HeroBook() {
     placeBlock(leftBlock.current, parts.blockLeft, leftT, -1);
     placeBlock(rightBlock.current, parts.blockRight, rightT, 1);
 
-    // spine squashes flat under the gutter while the book lies open
     const depth = BOOK.totalT * (1 - 0.86 * openness);
     spine.current.position.set((BOOK.spineT / 2) * (1 - 2 * bc), 0, depth / 2);
     spine.current.rotation.y = bc * Math.PI;
     spine.current.scale.set(1, 1, depth);
 
-    // emissive pulse: I(t) = 1.8 + 2.4 (1 + sin wt) / 2, w eased 3.2 ↔ 6.4 rad/s
-    const targetSpeed = st.phase === PHASE.BOOK_HOVER ? 6.4 : 3.2;
+    // 3D satin bookmark ribbon hanging softly below the open gutter
+    if (ribbon.current) {
+      ribbon.current.visible = openness > 0.15;
+      ribbon.current.scale.y = Math.min(1, openness);
+      ribbon.current.rotation.z = Math.sin(time * 1.4) * 0.05 + (st.spread - 1) * 0.015;
+      ribbon.current.rotation.x = 0.08 + Math.cos(time * 1.1) * 0.03;
+    }
+
+    // Shelf-only beacon glow: drops cleanly to 0 in hand so gold foil stays warm 24k gold!
+    const targetSpeed = st.phase === PHASE.BOOK_HOVER ? 5.4 : 2.9;
     frame.pulseSpeed += (targetSpeed - frame.pulseSpeed) * (1 - Math.exp(-dt * 2.5));
     frame.pulsePhase += frame.pulseSpeed * dt;
-    const intensity = st.reducedMotion ? 2.6 : 1.8 + (2.4 * (1 + Math.sin(frame.pulsePhase))) / 2;
-    const glow = intensity * motion.glow;
-    parts.spineMat.emissiveIntensity = glow * 0.6;
-    parts.coverOuter.emissiveIntensity = glow * 0.42;
-    parts.backOuter.emissiveIntensity = glow * 0.2;
-    parts.cloth.emissiveIntensity = glow * 0.035;
+    const intensity = st.reducedMotion ? 2.1 : 1.35 + (1.8 * (1 + Math.sin(frame.pulsePhase))) / 2;
     const onShelf = Math.pow(1 - s, 3) * (b.fromShelf ? 1 : 0);
+    const shelfGlow = intensity * motion.glow * onShelf;
+    parts.spineMat.emissiveIntensity = shelfGlow * 0.45;
+    parts.coverOuter.emissiveIntensity = shelfGlow * 0.08;
+    parts.backOuter.emissiveIntensity = shelfGlow * 0.04;
+    parts.cloth.emissiveIntensity = shelfGlow * 0.025;
+
     if (glowLight.current) {
-      glowLight.current.intensity = intensity * 0.55 * onShelf * motion.glow;
+      glowLight.current.intensity = intensity * 0.45 * onShelf * motion.glow;
       glowLight.current.position.set(frame.position.x, frame.position.y + 0.2, frame.position.z + BOOK.coverW / 2 + 0.55);
     }
-    // halo sits on the spine's face, turned to the camera, and fades as the book leaves
     if (halo.current) {
       const hover = 1 + motion.hoverSlide * 0.35;
-      parts.haloUniforms.uIntensity.value = (0.45 + 0.55 * ((intensity - 1.8) / 2.4)) * onShelf * motion.glow * hover;
+      parts.haloUniforms.uIntensity.value = (0.38 + 0.45 * ((intensity - 1.35) / 1.8)) * onShelf * motion.glow * hover;
       halo.current.visible = parts.haloUniforms.uIntensity.value > 0.002;
       halo.current.position.set(frame.position.x, frame.position.y, frame.position.z + BOOK.coverW / 2 + BOOK.spineT + 0.012);
       halo.current.quaternion.copy(state.camera.quaternion);
     }
     parts.glint.value = motion.glint;
 
-    // highlight on the hovered / focused / stamped hit region
     const target = st.focusedHit ?? st.hoveredHit;
     if ((target?.key ?? null) !== frame.highlightKey) {
       if (frame.highlightTarget) frame.highlightTarget.material.userData.uniforms[frame.highlightTarget.uniform].value.set(0, 0, 0, 0);
@@ -840,14 +854,12 @@ export function HeroBook() {
 
     parts.reelUniforms.uTime.value = time;
 
-    // accessible hit buttons follow the printed regions on screen
     if (hitElements.size && (st.phase === PHASE.READING || st.phase === PHASE.BOOK_CLOSE)) {
       const tops = stackTops();
       hitElements.forEach((el, key) => projectHit(key, el, tops));
     }
   });
 
-  // ── R3F events for the shelf and the closed cover ────────────────────────
   const onOver = (e) => {
     e.stopPropagation();
     const { phase } = useStore.getState();
@@ -877,11 +889,11 @@ export function HeroBook() {
 
   return (
     <>
-      <pointLight ref={glowLight} color="#39f0a0" distance={3.2} decay={2} intensity={0} />
+      <pointLight ref={glowLight} color="#39e098" distance={3.0} decay={2} intensity={0} />
       <mesh ref={halo} geometry={parts.haloPlane} material={parts.halo} renderOrder={10} frustumCulled={false} />
       <group ref={root} onPointerEnter={onOver} onPointerLeave={onOut} onClick={onClick}>
         <group ref={body}>
-          {/* front cover: hinge at x = 0, swings over to the right */}
+          {/* front cover */}
           <group ref={frontCover}>
             <mesh geometry={parts.coverGeometry} material={parts.coverBox} position={[-BOOK.coverW / 2, 0, 0]} />
             <mesh geometry={parts.facePlane} material={parts.coverOuter} position={[-BOOK.coverW / 2, 0, half]} />
@@ -890,7 +902,7 @@ export function HeroBook() {
               material={parts.reel}
               position={[-BOOK.coverW + (win.x + win.w / 2) * BOOK.coverW, BOOK.coverH / 2 - (win.y + win.h / 2) * BOOK.coverH, half + 0.0008]}
             />
-            <mesh geometry={parts.balloon.geometry} material={parts.balloon.material} position={[...parts.balloon.position, half + 0.0016]} />
+            <mesh geometry={parts.balloon.geometry} material={parts.balloon.material} position={[...parts.balloon.position, half + 0.0018]} />
             <Leaf geometry={parts.leafGeometry} material={parts.frontInner} position={[0, 0, -half]} />
           </group>
 
@@ -901,20 +913,28 @@ export function HeroBook() {
           <mesh ref={leftBlock} geometry={parts.unitBox} material={parts.blockLeft} />
           <mesh ref={rightBlock} geometry={parts.unitBox} material={parts.blockRight} />
 
-          {/* back cover: lies under the left stack, swings shut onto the right */}
+          {/* back cover */}
           <group ref={backCover}>
             <mesh geometry={parts.coverGeometry} material={parts.coverBox} position={[-BOOK.coverW / 2, 0, 0]} />
             <Leaf geometry={parts.leafGeometry} material={parts.backInner} position={[0, 0, half]} />
             <mesh geometry={parts.facePlane} material={parts.backOuter} position={[-BOOK.coverW / 2, 0, -half]} rotation={[0, Math.PI, 0]} />
           </group>
 
+          {/* rounded spine + woven cloth headbands */}
           <group ref={spine}>
-            <mesh geometry={parts.unitBox} material={parts.cloth} scale={[BOOK.spineT, BOOK.coverH, 1]} />
+            <mesh geometry={parts.spineGeometry} material={parts.cloth} />
             <mesh geometry={parts.spinePlane} material={parts.spineMat} position={[BOOK.spineT / 2 + 0.0008, 0, 0]} rotation={[0, Math.PI / 2, 0]} />
+            <mesh geometry={parts.headbandGeo} material={parts.headbandMat} position={[-0.002, BOOK.pageH / 2 - 0.008, 0]} rotation={[Math.PI / 2, 0, 0]} />
+            <mesh geometry={parts.headbandGeo} material={parts.headbandMat} position={[-0.002, -BOOK.pageH / 2 + 0.008, 0]} rotation={[Math.PI / 2, 0, 0]} />
+          </group>
+
+          {/* 3D satin bookmark ribbon (栞) emerging from the bottom gutter when open */}
+          <group ref={ribbon} position={[0.02, -BOOK.pageH / 2, 0.03]}>
+            <mesh geometry={parts.ribbonGeo} material={parts.ribbonMat} position={[0, -0.09, 0]} />
+            <mesh geometry={parts.ribbonTipGeo} material={parts.ribbonTipMat} position={[0, -0.195, 0.001]} />
           </group>
         </group>
       </group>
     </>
   );
 }
-

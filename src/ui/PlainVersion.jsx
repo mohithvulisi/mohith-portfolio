@@ -1,15 +1,32 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { portfolio } from "../content/portfolio";
 import { useStore } from "../store/useStore";
 
 const external = { target: "_blank", rel: "noopener noreferrer" };
 
-// Same content as the volume, as an ordinary document: for recruiters, screen
-// readers, and any browser without WebGL.
+// Dual-mode Editorial Monograph Index: for recruiters, accessibility,
+// instant scanning, and environments without WebGL.
 export function PlainVersion({ canReturn = true }) {
   const heading = useRef();
   const p = portfolio;
+  const [filter, setFilter] = useState("All");
   useEffect(() => heading.current?.focus(), []);
+
+  const allProjects = useMemo(
+    () => p.years.flatMap((year) => year.projects.map((proj) => ({ ...proj, year: year.label }))),
+    [p.years]
+  );
+
+  const filters = useMemo(() => {
+    const cats = new Set(allProjects.map((pr) => pr.category).filter(Boolean));
+    return ["All", ...p.years.map((y) => y.label), ...cats];
+  }, [allProjects, p.years]);
+
+  const visibleProjects = useMemo(() => {
+    if (filter === "All") return allProjects;
+    return allProjects.filter((pr) => pr.year === filter || pr.category === filter);
+  }, [allProjects, filter]);
+
   const links = [
     { label: "Email", value: p.links.email?.replace(/^mailto:/, ""), href: p.links.email },
     { label: "Phone", value: p.links.phone, href: p.links.phone && `tel:${p.links.phone.replace(/\s+/g, "")}` },
@@ -20,85 +37,157 @@ export function PlainVersion({ canReturn = true }) {
 
   return (
     <div className="plain">
+      <div className="plain__topbar">
+        <div className="plain__topbar-inner">
+          <span className="plain__kicker">DEVELOPER CHRONICLES // ARCHIVAL INDEX</span>
+          {canReturn && (
+            <button type="button" className="plain__back" onClick={() => useStore.setState({ plain: false })}>
+              ← Return to 3D Volume
+            </button>
+          )}
+        </div>
+      </div>
+
       <main className="plain__page">
-        {canReturn && (
-          <button type="button" className="plain__back" onClick={() => useStore.setState({ plain: false })}>
-            Back to the 3D volume
-          </button>
-        )}
         <header className="plain__header">
-          <p className="plain__tagline">{p.tagline}</p>
-          <h1 ref={heading} tabIndex={-1} className="plain__name">
-            {p.name}
-          </h1>
-          <p className="plain__role">{p.role}</p>
-          <p className="plain__meta">
-            {p.college.name}, {p.college.branch}, {p.college.year}
-          </p>
-          {p.extraRole && <p className="plain__badge">{p.extraRole}</p>}
+          <div className="plain__hero-copy">
+            <p className="plain__tagline">
+              <span className="plain__tag-kanji" aria-hidden="true">問</span>
+              “{p.tagline}”
+            </p>
+            <h1 ref={heading} tabIndex={-1} className="plain__name">
+              {p.name}
+            </h1>
+            <p className="plain__role">{p.role}</p>
+            <div className="plain__meta-row">
+              <span>{p.college.name} · {p.college.branch} · {p.college.year}</span>
+              {p.location && <span>{p.location}</span>}
+              {p.extraRole && <span className="plain__badge">{p.extraRole}</span>}
+            </div>
+            <div className="plain__quicklinks">
+              {links.slice(0, 4).map((l) => (
+                <a key={l.label} href={l.href} {...(l.href.startsWith("http") ? external : {})}>
+                  {l.label} ↗
+                </a>
+              ))}
+            </div>
+          </div>
+
+          {p.media?.photos?.portrait && (
+            <figure className="plain__portrait">
+              <img src={p.media.photos.portrait} alt={`${p.name} portrait`} />
+              <figcaption>PLATE 01 · AUTHOR EDITION</figcaption>
+            </figure>
+          )}
         </header>
 
-        <section aria-labelledby="plain-projects">
-          <h2 id="plain-projects">Projects</h2>
-          <p className="plain__note">
-            All projects are on <a href={p.links.github} {...external}>GitHub</a>.
-          </p>
-          {p.years.map((year) => (
-            <div key={year.label} className="plain__group">
-              <h3>{year.label}</h3>
-              <ul>
-                {year.projects.map((project) => (
-                  <li key={project.title}>
-                    <a href={project.repoUrl ?? p.links.github} {...external}>
-                      {project.title}
-                    </a>
-                    {project.note && <span className="plain__aside">{project.note}</span>}
-                    {project.description && <p>{project.description}</p>}
-                    {project.stack?.length > 0 && <p className="plain__aside">{project.stack.join(", ")}</p>}
-                    {project.liveUrl && (
-                      <a className="plain__aside" href={project.liveUrl} {...external}>
-                        Live project
-                      </a>
-                    )}
-                  </li>
-                ))}
-              </ul>
+        <section className="plain__section" aria-labelledby="plain-projects">
+          <div className="plain__section-head">
+            <div>
+              <span className="plain__eyebrow">CHAPTERS 02–03 // SHIPPED SYSTEMS</span>
+              <h2 id="plain-projects">Selected Works ({String(allProjects.length).padStart(2, "0")})</h2>
             </div>
-          ))}
-        </section>
+            <a className="plain__all-repos" href={p.links.github} {...external}>
+              github.com/mohithvulisi ↗
+            </a>
+          </div>
 
-        <section aria-labelledby="plain-hackathons">
-          <h2 id="plain-hackathons">Hackathons</h2>
-          <ul>
-            {p.hackathons.map((h) => (
-              <li key={h.name}>
-                {h.name}
-                {h.note && <span className="plain__aside">{h.note}</span>}
-              </li>
+          <div className="plain__filters" role="tablist" aria-label="Filter projects">
+            {filters.map((f) => (
+              <button
+                key={f}
+                type="button"
+                role="tab"
+                aria-selected={filter === f}
+                className={`plain__filter ${filter === f ? "is-active" : ""}`}
+                onClick={() => setFilter(f)}
+              >
+                {f}
+              </button>
             ))}
-          </ul>
-        </section>
+          </div>
 
-        <section aria-labelledby="plain-certificates">
-          <h2 id="plain-certificates">Certificates</h2>
-          <ul>
-            {p.certificates.map((c) => (
-              <li key={c.name}>
-                {c.certificateUrl ? (
-                  <a href={c.certificateUrl} {...external}>
-                    {c.name}
+          <div className="plain__grid">
+            {visibleProjects.map((project, idx) => (
+              <article key={project.title} className="plain__card">
+                <div className="plain__card-top">
+                  <span className="plain__card-idx">{String(idx + 1).padStart(2, "0")}</span>
+                  <span className="plain__card-year">{project.year}{project.category ? ` · ${project.category}` : ""}</span>
+                </div>
+                <h3 className="plain__card-title">
+                  <a href={project.repoUrl ?? p.links.github} {...external}>
+                    {project.title}
                   </a>
-                ) : (
-                  c.name
+                </h3>
+                {project.note && <p className="plain__card-note">{project.note}</p>}
+                {project.description && <p className="plain__card-desc">{project.description}</p>}
+                {project.stack?.length > 0 && (
+                  <ul className="plain__stack">
+                    {project.stack.map((tech) => (
+                      <li key={tech}>{tech}</li>
+                    ))}
+                  </ul>
                 )}
-                {c.issuer && <span className="plain__aside">{c.issuer}</span>}
-              </li>
+                <div className="plain__card-links">
+                  <a href={project.repoUrl ?? p.links.github} {...external}>
+                    Repository ↗
+                  </a>
+                  {project.liveUrl && (
+                    <a href={project.liveUrl} {...external}>
+                      Live App ↗
+                    </a>
+                  )}
+                </div>
+              </article>
             ))}
-          </ul>
+          </div>
         </section>
 
-        <section aria-labelledby="plain-contact">
-          <h2 id="plain-contact">Contact</h2>
+        <div className="plain__two-col">
+          <section className="plain__section" aria-labelledby="plain-hackathons">
+            <span className="plain__eyebrow">CHAPTER 01 // SPRINTS</span>
+            <h2 id="plain-hackathons">Hackathons</h2>
+            <ul className="plain__ledger">
+              {p.hackathons.map((h, i) => (
+                <li key={h.name}>
+                  <span className="plain__ledger-idx">{String(i + 1).padStart(2, "0")}</span>
+                  <div>
+                    <strong>{h.name}</strong>
+                    {h.note && <p>{h.note}</p>}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section className="plain__section" aria-labelledby="plain-certificates">
+            <span className="plain__eyebrow">CHAPTER 01 // CREDENTIALS</span>
+            <h2 id="plain-certificates">Certificates</h2>
+            <ul className="plain__ledger">
+              {p.certificates.map((c, i) => (
+                <li key={c.name}>
+                  <span className="plain__ledger-idx">{String(i + 1).padStart(2, "0")}</span>
+                  <div>
+                    <strong>
+                      {c.certificateUrl ? (
+                        <a href={c.certificateUrl} {...external}>
+                          {c.name} ↗
+                        </a>
+                      ) : (
+                        c.name
+                      )}
+                    </strong>
+                    {c.issuer && <p>{c.issuer}</p>}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
+
+        <section className="plain__section plain__contact" aria-labelledby="plain-contact">
+          <span className="plain__eyebrow">CHAPTER 04 // DISPATCH</span>
+          <h2 id="plain-contact">Contact &amp; Profiles</h2>
           <ul className="plain__links">
             {links.map((l) => (
               <li key={l.label}>

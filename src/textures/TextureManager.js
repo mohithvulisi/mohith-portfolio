@@ -12,14 +12,19 @@ const JAPANESE_GLYPHS =
 export const loadFonts = async () => {
   if (!document.fonts?.load) return;
   const loads = [
-    document.fonts.load('64px "Dela Gothic One"', `ABCabc0123 ${JAPANESE_GLYPHS}`),
-    document.fonts.load('700 32px "Comic Neue"', "WHAT AM I? abc"),
+    document.fonts.load('700 64px "Syne"', "DEVELOPER CHRONICLES ABCabc0123"),
+    document.fonts.load('800 64px "Syne"', "DEVELOPER CHRONICLES ABCabc0123"),
+    document.fonts.load('400 48px "Instrument Serif"', "What am I? Data Analyst"),
+    document.fonts.load('italic 400 48px "Instrument Serif"', "What am I? Data Analyst"),
+    document.fonts.load('500 24px "IBM Plex Mono"', "VOL. 01 1234567890 FIG."),
+    document.fonts.load('600 24px "IBM Plex Mono"', "VOL. 01 1234567890 FIG."),
+    document.fonts.load('400 64px "Dela Gothic One"', JAPANESE_GLYPHS),
     document.fonts.load('400 24px "Zen Kaku Gothic New"', "abc ABC 123"),
     document.fonts.load('500 24px "Zen Kaku Gothic New"', "abc ABC 123"),
     document.fonts.load('700 24px "Zen Kaku Gothic New"', `abc ABC 123 ${JAPANESE_GLYPHS}`)
   ];
   // offline or blocked: draw with fallbacks rather than wait forever
-  await Promise.race([Promise.allSettled(loads), new Promise((resolve) => setTimeout(resolve, 4500))]);
+  await Promise.race([Promise.allSettled(loads), new Promise((resolve) => setTimeout(resolve, 3500))]);
 };
 
 export const photoSources = () => [...Object.values(portfolio.media?.photos ?? {})];
@@ -30,9 +35,9 @@ const toTexture = (canvas, renderer) => {
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
   const maxAniso = renderer?.capabilities?.getMaxAnisotropy?.() ?? 16;
-  texture.anisotropy = Math.max(maxAniso, 16);
-  texture.generateMipmaps = false;
-  texture.minFilter = LinearFilter;
+  texture.anisotropy = Math.min(maxAniso, 16);
+  texture.generateMipmaps = true;
+  texture.minFilter = LinearMipmapLinearFilter;
   texture.magFilter = LinearFilter;
   texture.needsUpdate = true;
   return texture;
@@ -46,7 +51,7 @@ export class TextureManager {
     this.pageHeight = pageHeight;
     this.renderer = renderer;
     this.canWork = canWork;
-    this.full = new Map(); // pageIndex -> texture
+    this.full = new Map();
     this.sketches = new Map();
     this.queue = [];
     this.pumping = false;
@@ -71,7 +76,6 @@ export class TextureManager {
     this.listeners.forEach((fn) => fn(pageIndex));
   }
 
-  // Best texture available for a page: full, then sketch, then blank paper.
   get(pageIndex) {
     return this.full.get(pageIndex) ?? this.sketches.get(pageIndex) ?? this.blank;
   }
@@ -81,13 +85,10 @@ export class TextureManager {
     return s ? [s.right, s.left] : [];
   }
 
-  // Ink every photo in the book at its final size; run behind the loader.
   warmPhotos() {
     this.book.pages.forEach((page) => warmPagePhotos(page, this.pageHeight));
   }
 
-  // Render and upload synchronously (the upload happens here, not inside the
-  // next animation frame).
   renderNow(pageIndex) {
     if (this.full.has(pageIndex) || !this.book.pages[pageIndex]) return;
     const texture = toTexture(renderPage(this.book.pages[pageIndex], this.pageHeight), this.renderer);
@@ -96,7 +97,6 @@ export class TextureManager {
     this.emit(pageIndex);
   }
 
-  // Keep spreads n-1..n+1 resident; dispose the rest.
   setWindow(spread) {
     const wanted = new Set();
     const order = [];
@@ -135,7 +135,6 @@ export class TextureManager {
     idle(step);
   }
 
-  // Low-res stand-ins for leaves that fly past during a multi-leaf jump.
   prepareSketches(pageIndices) {
     pageIndices.forEach((pageIndex) => {
       if (this.full.has(pageIndex) || this.sketches.has(pageIndex) || !this.book.pages[pageIndex]) return;

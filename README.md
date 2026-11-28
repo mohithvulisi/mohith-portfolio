@@ -44,7 +44,7 @@ Photos and the cover reel live in `public/assets` and are listed under `media` i
 
 Reading progresses right to left like a printed manga: the right-hand page comes first, and each leaf lifts from the left stack and lands on the right. Portrait screens show one page at a time and pan right → left before turning.
 
-"Plain version" (top right) shows the same content as an ordinary accessible page. Browsers without WebGL get it automatically.
+"Index view" (top right) shows the same content as an editorial monograph index. Browsers without WebGL get it automatically.
 
 ## How it is put together
 

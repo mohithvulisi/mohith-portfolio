@@ -320,12 +320,23 @@ const shutToInspect = () => {
 
 const closeBack = () => {
   if (!store().dispatch("CLOSE")) return;
+  peeled = null;
+  let maxDelay = 0;
   const tl = gsap.timeline();
-  tl.call(() => sfx.coverClose(), null, 0.55);
-  tl.to(motion, { backCover: 1, duration: dur(1.2), ease: ease("power2.inOut") }, 0);
-  tl.to(motion.room, { dim: 0.84, duration: dur(1.3), ease: "power2.inOut" }, 0);
-  tl.to(motion, { lamp: 0.6, duration: dur(1.3), ease: "power2.inOut" }, 0);
-  moveTo(tl, 0, { book: "back", camera: "back", duration: 1.35 });
+  motion.leaves.forEach((leaf) => {
+    gsap.killTweensOf(leaf);
+    if (leaf.progress < 0.999 || Math.abs(leaf.bend) > 0.001) {
+      const wait = leaf.progress < 0.85 ? 0.14 : 0;
+      maxDelay = Math.max(maxDelay, wait);
+      tl.to(leaf, { progress: 1, bend: 0, duration: dur(0.32), ease: ease("power2.out") }, 0);
+    }
+  });
+  const start = dur(maxDelay);
+  tl.call(() => sfx.coverClose(), null, start + 0.55);
+  tl.to(motion, { backCover: 1, duration: dur(1.2), ease: ease("power2.inOut") }, start);
+  tl.to(motion.room, { dim: 0.84, duration: dur(1.3), ease: "power2.inOut" }, start);
+  tl.to(motion, { lamp: 0.6, duration: dur(1.3), ease: "power2.inOut" }, start);
+  moveTo(tl, start, { book: "back", camera: "back", duration: 1.35 });
   runBusy(tl, () => store().dispatch("CLOSE_DONE"));
 };
 
@@ -403,8 +414,8 @@ export const flipLeaf = (index, target, { duration = 0.62, speed = 0.5 } = {}) =
 let peeled = null; // { index, rest }
 
 export const peel = (side) => {
-  const { phase, spread, reducedMotion } = store();
-  if (phase !== PHASE.READING || reducedMotion) return;
+  const { phase, spread, reducedMotion, busy } = store();
+  if (phase !== PHASE.READING || reducedMotion || busy) return;
   const index = side === "left" ? spread - 1 : spread - 2;
   const leaf = motion.leaves[index];
   if (!leaf || peeled?.index === index) return;
@@ -431,7 +442,8 @@ const goToSpread = (spread, side) => {
 };
 
 const next = () => {
-  const { phase, spread, singlePage, pageSide } = store();
+  const { phase, spread, singlePage, pageSide, busy } = store();
+  if (busy) return;
   if (phase === PHASE.COVER_INSPECT) return open();
   if (phase !== PHASE.READING) return;
   settlePeel();
@@ -447,7 +459,8 @@ const next = () => {
 };
 
 const prev = () => {
-  const { phase, spread, singlePage, pageSide } = store();
+  const { phase, spread, singlePage, pageSide, busy } = store();
+  if (busy) return;
   if (phase === PHASE.BOOK_CLOSE) return reopen();
   if (phase !== PHASE.READING) return;
   settlePeel();
@@ -463,8 +476,8 @@ const prev = () => {
 };
 
 const jump = (target) => {
-  const { phase, spread, singlePage } = store();
-  if (phase !== PHASE.READING) return;
+  const { phase, spread, singlePage, busy } = store();
+  if (busy || phase !== PHASE.READING) return;
   const clamped = MathUtils.clamp(target, 1, book.spreadCount);
   if (clamped === spread) {
     if (singlePage && store().pageSide !== "right") {

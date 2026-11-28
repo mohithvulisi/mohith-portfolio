@@ -1,18 +1,21 @@
-// Draws manga pages onto canvases: ink borders, screentones, focus lines,
-// speech bubbles, vertical Japanese and photos converted to halftone ink.
-// Every page is drawn from its layout blocks; nothing here invents content.
+// Draws editorial manga pages onto canvases: ink borders, fine screentones,
+// bespoke vector-ink project schematics, vertical Japanese and fine halftone photos.
 
 import { PAGE_ASPECT } from "../content/layout";
 
-export const INK = "#17120e";
-export const PAPER = "#f3f0e8";
-const INK_RGB = [23, 18, 14];
-const PAPER_RGB = [243, 240, 232];
+export const INK = "#14110f";
+export const PAPER = "#f2ede2";
+const INK_RGB = [20, 17, 15];
+const PAPER_RGB = [242, 237, 226];
+const SHU = "#b93824";
+const EMERALD = "#0b4936";
 
 export const FONT = {
-  display: '"Dela Gothic One", "Arial Black", sans-serif',
+  display: '"Syne", "Zen Kaku Gothic New", sans-serif',
+  kanji: '"Dela Gothic One", "Zen Kaku Gothic New", sans-serif',
+  editorial: '"Instrument Serif", Georgia, serif',
   ui: '"Zen Kaku Gothic New", system-ui, sans-serif',
-  bubble: '"Comic Neue", "Comic Sans MS", cursive'
+  mono: '"IBM Plex Mono", ui-monospace, monospace'
 };
 
 // ── shared utilities ────────────────────────────────────────────────────────
@@ -35,7 +38,7 @@ export const seeded = (seed) => {
   };
 };
 
-const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 const smoothstep = (a, b, x) => {
   const t = clamp((x - a) / (b - a), 0, 1);
   return t * t * (3 - 2 * t);
@@ -55,7 +58,7 @@ export const preloadImages = (sources) =>
             images.set(src, img);
             resolve();
           };
-          img.onerror = () => resolve(); // a missing photo falls back to ink art
+          img.onerror = () => resolve();
           img.src = src;
         })
     )
@@ -63,9 +66,9 @@ export const preloadImages = (sources) =>
 
 export const getImage = (src) => images.get(src);
 
-export const font = (size, family = "display", weight = "") => `${weight} ${Math.round(size)}px ${FONT[family]}`.trim();
+export const font = (size, family = "display", weight = "") => `${weight} ${Math.round(size)}px ${FONT[family] ?? FONT.display}`.trim();
 
-export const fitSize = (ctx, text, maxWidth, maxSize, family = "display", weight = "", minSize = 8) => {
+export const fitSize = (ctx, text, maxWidth, maxSize, family = "display", weight = "700", minSize = 8) => {
   let size = maxSize;
   ctx.font = font(size, family, weight);
   const width = ctx.measureText(text).width;
@@ -88,9 +91,8 @@ export const wrapText = (ctx, text, maxWidth) => {
   return lines;
 };
 
-// Largest size at which `text` wraps into at most `maxLines` lines inside the box.
-const fitWrapped = (ctx, text, maxWidth, maxHeight, maxSize, family, weight = "", maxLines = 3, leading = 1.05) => {
-  for (let size = maxSize; size > 10; size -= 2) {
+const fitWrapped = (ctx, text, maxWidth, maxHeight, maxSize, family, weight = "700", maxLines = 3, leading = 1.05) => {
+  for (let size = maxSize; size > 10; size -= 1.5) {
     ctx.font = font(size, family, weight);
     const lines = wrapText(ctx, text, maxWidth);
     const widest = Math.max(...lines.map((l) => ctx.measureText(l).width));
@@ -108,7 +110,7 @@ const inkPath = (ctx, points, rand, amp) => {
     const [x0, y0] = points[i - 1];
     const [x1, y1] = points[i];
     const len = Math.hypot(x1 - x0, y1 - y0);
-    const steps = Math.max(1, Math.round(len / 60));
+    const steps = Math.max(1, Math.round(len / 80));
     const nx = -(y1 - y0) / (len || 1);
     const ny = (x1 - x0) / (len || 1);
     for (let k = 1; k <= steps; k += 1) {
@@ -119,14 +121,14 @@ const inkPath = (ctx, points, rand, amp) => {
   }
 };
 
-export const inkRect = (g, x, y, w, h, width = 3.4) => {
+export const inkRect = (g, x, y, w, h, width = 3.0, color = INK) => {
   const { ctx, u, rand } = g;
   ctx.save();
-  ctx.strokeStyle = INK;
+  ctx.strokeStyle = color;
   ctx.lineWidth = width * u;
   ctx.lineJoin = "miter";
   ctx.beginPath();
-  inkPath(ctx, [[x, y], [x + w, y], [x + w, y + h], [x, y + h], [x, y]], rand, 0.9 * u);
+  inkPath(ctx, [[x, y], [x + w, y], [x + w, y + h], [x, y + h], [x, y]], rand, 0.55 * u);
   ctx.closePath();
   ctx.stroke();
   ctx.restore();
@@ -142,7 +144,6 @@ const panelClip = (g, r, fn) => {
   ctx.restore();
 };
 
-// Tapered brush stroke along a gentle curve; reads as a sumi brush underline.
 const brushStroke = (g, x0, y0, x1, y1, thickness, color = INK) => {
   const { ctx, rand } = g;
   const steps = 28;
@@ -151,8 +152,8 @@ const brushStroke = (g, x0, y0, x1, y1, thickness, color = INK) => {
   for (let i = 0; i <= steps; i += 1) {
     const t = i / steps;
     const x = x0 + (x1 - x0) * t;
-    const y = y0 + (y1 - y0) * t + Math.sin(t * Math.PI) * thickness * 0.25;
-    const w = thickness * Math.pow(Math.sin(Math.min(1, t * 1.15) * Math.PI * 0.95 + 0.05), 0.6) * (0.85 + rand() * 0.15);
+    const y = y0 + (y1 - y0) * t + Math.sin(t * Math.PI) * thickness * 0.22;
+    const w = thickness * Math.pow(Math.sin(Math.min(1, t * 1.15) * Math.PI * 0.95 + 0.05), 0.6) * (0.88 + rand() * 0.12);
     top.push([x, y - w / 2]);
     bottom.push([x, y + w / 2]);
   }
@@ -166,11 +167,10 @@ const brushStroke = (g, x0, y0, x1, y1, thickness, color = INK) => {
   ctx.restore();
 };
 
-// Uniform dot screentone (45 degrees, like Letraset/IC screen sheets).
-const dotTone = (g, r, spacing, coverage) => {
+const dotTone = (g, r, spacing, coverage, color = INK) => {
   const { ctx, u } = g;
   const step = spacing * u;
-  const radius = Math.sqrt(clamp(coverage, 0, 0.9) / Math.PI) * step;
+  const radius = Math.sqrt(clamp(coverage, 0, 0.85) / Math.PI) * step;
   ctx.save();
   ctx.beginPath();
   ctx.rect(r.x, r.y, r.w, r.h);
@@ -178,7 +178,7 @@ const dotTone = (g, r, spacing, coverage) => {
   ctx.translate(r.x + r.w / 2, r.y + r.h / 2);
   ctx.rotate(Math.PI / 4);
   const reach = Math.hypot(r.w, r.h) / 2 + step;
-  ctx.fillStyle = INK;
+  ctx.fillStyle = color;
   ctx.beginPath();
   for (let y = -reach; y <= reach; y += step) {
     for (let x = -reach; x <= reach; x += step) {
@@ -190,15 +190,14 @@ const dotTone = (g, r, spacing, coverage) => {
   ctx.restore();
 };
 
-// Dot screentone whose coverage follows coverageAt(nx, ny) in panel space.
-const gradientTone = (g, r, spacing, coverageAt) => {
+const gradientTone = (g, r, spacing, coverageAt, color = INK) => {
   const { ctx, u } = g;
   const step = spacing * u;
   ctx.save();
   ctx.beginPath();
   ctx.rect(r.x, r.y, r.w, r.h);
   ctx.clip();
-  ctx.fillStyle = INK;
+  ctx.fillStyle = color;
   ctx.beginPath();
   const cx = r.x + r.w / 2;
   const cy = r.y + r.h / 2;
@@ -209,8 +208,8 @@ const gradientTone = (g, r, spacing, coverageAt) => {
       const x = cx + (a - b) * c;
       const y = cy + (a + b) * c;
       if (x < r.x - step || x > r.x + r.w + step || y < r.y - step || y > r.y + r.h + step) continue;
-      const cov = clamp(coverageAt((x - r.x) / r.w, (y - r.y) / r.h), 0, 0.92);
-      if (cov < 0.02) continue;
+      const cov = clamp(coverageAt((x - r.x) / r.w, (y - r.y) / r.h), 0, 0.85);
+      if (cov < 0.025) continue;
       const radius = Math.sqrt(cov / Math.PI) * step;
       ctx.moveTo(x + radius, y);
       ctx.arc(x, y, radius, 0, Math.PI * 2);
@@ -220,29 +219,7 @@ const gradientTone = (g, r, spacing, coverageAt) => {
   ctx.restore();
 };
 
-const hatch = (g, r, spacing, angle, width = 1.2, alpha = 1) => {
-  const { ctx, u } = g;
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(r.x, r.y, r.w, r.h);
-  ctx.clip();
-  ctx.translate(r.x + r.w / 2, r.y + r.h / 2);
-  ctx.rotate(angle);
-  ctx.globalAlpha = alpha;
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = width * u;
-  const reach = Math.hypot(r.w, r.h) / 2;
-  ctx.beginPath();
-  for (let x = -reach; x <= reach; x += spacing * u) {
-    ctx.moveTo(x, -reach);
-    ctx.lineTo(x, reach);
-  }
-  ctx.stroke();
-  ctx.restore();
-};
-
-// 集中線: focus lines converging on (cx, cy), stopping short of an empty core.
-export const focusLines = (g, r, cx, cy, { count = 140, inner = 0.3, color = INK, width = 1 } = {}) => {
+export const focusLines = (g, r, cx, cy, { count = 90, inner = 0.34, color = INK, width = 0.7, alpha = 1 } = {}) => {
   const { ctx, rand } = g;
   const outer = Math.hypot(r.w, r.h);
   const core = inner * Math.min(r.w, r.h);
@@ -250,12 +227,13 @@ export const focusLines = (g, r, cx, cy, { count = 140, inner = 0.3, color = INK
   ctx.beginPath();
   ctx.rect(r.x, r.y, r.w, r.h);
   ctx.clip();
+  ctx.globalAlpha = alpha;
   ctx.fillStyle = color;
   ctx.beginPath();
   for (let i = 0; i < count; i += 1) {
-    const angle = (i / count) * Math.PI * 2 + rand() * 0.04;
-    const spread = (0.004 + rand() * 0.012) * width;
-    const stop = core * (0.75 + rand() * 0.7);
+    const angle = (i / count) * Math.PI * 2 + rand() * 0.03;
+    const spread = (0.0028 + rand() * 0.007) * width;
+    const stop = core * (0.8 + rand() * 0.65);
     const tipX = cx + Math.cos(angle) * stop;
     const tipY = cy + Math.sin(angle) * stop;
     ctx.moveTo(tipX, tipY);
@@ -267,8 +245,7 @@ export const focusLines = (g, r, cx, cy, { count = 140, inner = 0.3, color = INK
   ctx.restore();
 };
 
-// 流線: parallel speed lines with tapered ends.
-const speedLines = (g, r, angle, { count = 60, color = INK, fade = 0.5 } = {}) => {
+const speedLines = (g, r, angle, { count = 42, color = INK, fade = 0.55, alpha = 1 } = {}) => {
   const { ctx, rand, u } = g;
   ctx.save();
   ctx.beginPath();
@@ -277,12 +254,13 @@ const speedLines = (g, r, angle, { count = 60, color = INK, fade = 0.5 } = {}) =
   ctx.translate(r.x + r.w / 2, r.y + r.h / 2);
   ctx.rotate(angle);
   const reach = Math.hypot(r.w, r.h) / 2;
+  ctx.globalAlpha = alpha;
   ctx.fillStyle = color;
   for (let i = 0; i < count; i += 1) {
     const y = (rand() * 2 - 1) * reach;
-    const len = reach * (0.5 + rand() * 1.3);
+    const len = reach * (0.45 + rand() * 1.15);
     const start = reach - len * (1 - fade * rand());
-    const thick = (0.8 + rand() * 2.6) * u;
+    const thick = (0.6 + rand() * 1.9) * u;
     ctx.beginPath();
     ctx.moveTo(start, y);
     ctx.lineTo(reach + 10, y - thick / 2);
@@ -296,8 +274,7 @@ const speedLines = (g, r, angle, { count = 60, color = INK, fade = 0.5 } = {}) =
 const SMALL_KANA = new Set("ッャュョァィゥェォっゃゅょぁぃぅぇぉ");
 const ROTATE_IN_VERTICAL = new Set("ー〜…");
 
-// Japanese set vertically (tategaki), one glyph per cell.
-export const verticalText = (g, text, x, y, size, { family = "display", color = INK, outline = 0, outlineColor = PAPER } = {}) => {
+export const verticalText = (g, text, x, y, size, { family = "kanji", color = INK, outline = 0, outlineColor = PAPER } = {}) => {
   const { ctx } = g;
   ctx.save();
   ctx.font = font(size, family);
@@ -327,10 +304,10 @@ export const verticalText = (g, text, x, y, size, { family = "display", color = 
   return [...text].length * size * 1.04;
 };
 
-const outlinedText = (g, text, x, y, size, { fill = PAPER, stroke = INK, strokeWidth = 0.16, family = "display", align = "left", baseline = "alphabetic" } = {}) => {
+const outlinedText = (g, text, x, y, size, { fill = PAPER, stroke = INK, strokeWidth = 0.14, family = "display", weight = "800", align = "left", baseline = "alphabetic" } = {}) => {
   const { ctx } = g;
   ctx.save();
-  ctx.font = font(size, family);
+  ctx.font = font(size, family, weight);
   ctx.textAlign = align;
   ctx.textBaseline = baseline;
   ctx.lineJoin = "round";
@@ -343,22 +320,21 @@ const outlinedText = (g, text, x, y, size, { fill = PAPER, stroke = INK, strokeW
   ctx.restore();
 };
 
-const blackTag = (g, text, x, y, size, { family = "ui", weight = "700", invert = false, padX = 0.55, align = "left" } = {}) => {
-  const { ctx } = g;
+const monoTag = (g, text, x, y, size, { bg = INK, fg = PAPER, border = null, padX = 0.65, align = "left" } = {}) => {
+  const { ctx, u } = g;
   ctx.save();
-  ctx.font = font(size, family, weight);
+  ctx.font = font(size, "mono", "600");
   const w = ctx.measureText(text).width + size * padX * 2;
-  const h = size * 1.55;
+  const h = size * 1.68;
   const left = align === "right" ? x - w : x;
-  ctx.fillStyle = invert ? PAPER : INK;
-  ctx.beginPath();
-  ctx.moveTo(left + size * 0.35, y);
-  ctx.lineTo(left + w, y);
-  ctx.lineTo(left + w - size * 0.35, y + h);
-  ctx.lineTo(left, y + h);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = invert ? INK : PAPER;
+  ctx.fillStyle = bg;
+  ctx.fillRect(left, y, w, h);
+  if (border) {
+    ctx.strokeStyle = border;
+    ctx.lineWidth = 1.4 * u;
+    ctx.strokeRect(left, y, w, h);
+  }
+  ctx.fillStyle = fg;
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
   ctx.fillText(text, left + size * padX, y + h / 2 + size * 0.04);
@@ -366,115 +342,16 @@ const blackTag = (g, text, x, y, size, { family = "ui", weight = "700", invert =
   return { w, h };
 };
 
-// Speech or thought balloon centred at (cx, cy); the tail points at (tx, ty).
-export const balloon = (g, text, cx, cy, { size = 30, maxWidth = 260, style = "speech", tx, ty, family = "bubble", upper = true } = {}) => {
-  const { ctx, u, rand } = g;
-  const label = upper ? String(text).toUpperCase() : String(text);
-  ctx.save();
-  ctx.font = font(size, family, "700");
-  const lines = wrapText(ctx, label, maxWidth);
-  const textW = Math.max(...lines.map((l) => ctx.measureText(l).width));
-  const textH = lines.length * size * 1.08;
-  const rx = textW / 2 + size * 1.05;
-  const ry = textH / 2 + size * 0.85;
-
-  ctx.lineWidth = 2.6 * u;
-  ctx.strokeStyle = INK;
-  ctx.fillStyle = "#fbfaf6";
-
-  if (style === "thought") {
-    // Cloud edge made of overlapping puffs, then a trail of shrinking bubbles.
-    const puffs = 14;
-    ctx.beginPath();
-    for (let i = 0; i < puffs; i += 1) {
-      const a = (i / puffs) * Math.PI * 2;
-      const pr = size * (0.55 + rand() * 0.2);
-      ctx.moveTo(cx + Math.cos(a) * rx + pr, cy + Math.sin(a) * ry);
-      ctx.arc(cx + Math.cos(a) * rx, cy + Math.sin(a) * ry, pr, 0, Math.PI * 2);
-    }
-    ctx.fill();
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-    ctx.fill();
-    if (tx !== undefined) {
-      [0.28, 0.17, 0.1].forEach((r, i) => {
-        const t = 0.35 + i * 0.22;
-        const bx = cx + (tx - cx) * t + rx * 0.2 * (1 - t);
-        const by = cy + ry * 0.7 + (ty - cy - ry * 0.7) * t;
-        ctx.beginPath();
-        ctx.arc(bx, by, size * r * 1.6, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-      });
-    }
-  } else {
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    if (tx !== undefined) {
-      const a = Math.atan2(ty - cy, tx - cx);
-      const base = 0.22;
-      const p1 = [cx + Math.cos(a - base) * rx * 0.92, cy + Math.sin(a - base) * ry * 0.92];
-      const p2 = [cx + Math.cos(a + base) * rx * 0.92, cy + Math.sin(a + base) * ry * 0.92];
-      ctx.beginPath();
-      ctx.moveTo(p1[0], p1[1]);
-      ctx.quadraticCurveTo((p1[0] + tx) / 2 + 6 * u, (p1[1] + ty) / 2, tx, ty);
-      ctx.quadraticCurveTo((p2[0] + tx) / 2, (p2[1] + ty) / 2 - 4 * u, p2[0], p2[1]);
-      ctx.fill();
-      ctx.stroke();
-      // hide the outline where tail meets balloon
-      ctx.beginPath();
-      ctx.moveTo(p1[0], p1[1]);
-      ctx.lineTo(p2[0], p2[1]);
-      ctx.lineTo(cx + Math.cos(a) * rx * 0.6, cy + Math.sin(a) * ry * 0.6);
-      ctx.closePath();
-      ctx.fill();
-    }
-  }
-
-  ctx.fillStyle = INK;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.font = font(size, family, "700");
-  lines.forEach((line, i) => ctx.fillText(line, cx, cy - textH / 2 + size * 0.56 + i * size * 1.08));
-  ctx.restore();
-  return { rx, ry };
-};
-
-const narrationBox = (g, text, x, y, maxW, size, { family = "ui", weight = "500", maxLines = 4 } = {}) => {
-  const { ctx, u } = g;
-  ctx.save();
-  ctx.font = font(size, family, weight);
-  const lines = wrapText(ctx, text, maxW - size * 1.4).slice(0, maxLines);
-  const w = Math.min(maxW, Math.max(...lines.map((l) => ctx.measureText(l).width)) + size * 1.4);
-  const h = lines.length * size * 1.35 + size * 0.9;
-  ctx.fillStyle = "#fbfaf6";
-  ctx.fillRect(x, y, w, h);
-  ctx.restore();
-  inkRect(g, x, y, w, h, 2.2);
-  ctx.save();
-  ctx.font = font(size, family, weight);
-  ctx.fillStyle = INK;
-  ctx.textBaseline = "top";
-  lines.forEach((line, i) => ctx.fillText(line, x + size * 0.7, y + size * 0.5 + i * size * 1.35));
-  ctx.restore();
-  return { w, h, u };
-};
-
-// ── photographs → ink ───────────────────────────────────────────────────────
+// ── photographs → clean continuous-tone archival black-and-white ──────────────
 
 const photoCache = new Map();
 
-// Converts a photo into manga ink: solid blacks, 45° AM halftone midtones and
-// Sobel contour lines, printed on paper. Cached per size so re-renders are free.
-export const inkPhoto = (src, width, height, { focus = [0.5, 0.5], tone = "normal", zoom = 1, cellScale = 1, ink = INK_RGB, paper = PAPER_RGB, transparentPaper = false } = {}) => {
+export const inkPhoto = (src, width, height, { focus = [0.5, 0.5], tone = "normal", zoom = 1, ink = INK_RGB, paper = PAPER_RGB, transparentPaper = false } = {}) => {
   const img = images.get(src);
   if (!img) return null;
   const w = Math.max(8, Math.round(width));
   const h = Math.max(8, Math.round(height));
-  const key = `${src}|${w}|${h}|${tone}|${zoom}|${cellScale}|${focus.join(",")}|${ink.join(",")}|${transparentPaper}`;
+  const key = `${src}|${w}|${h}|${tone}|${zoom}|${focus.join(",")}|${ink.join(",")}|${paper.join(",")}|${transparentPaper}`;
   if (photoCache.has(key)) return photoCache.get(key);
 
   const canvas = makeCanvas(w, h);
@@ -484,6 +361,8 @@ export const inkPhoto = (src, width, height, { focus = [0.5, 0.5], tone = "norma
   const dh = img.naturalHeight * scale;
   const dx = clamp(w / 2 - focus[0] * dw, w - dw, 0);
   const dy = clamp(h / 2 - focus[1] * dh, h - dh, 0);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
   ctx.drawImage(img, dx, dy, dw, dh);
 
   const image = ctx.getImageData(0, 0, w, h);
@@ -492,7 +371,8 @@ export const inkPhoto = (src, width, height, { focus = [0.5, 0.5], tone = "norma
   const lum = new Float32Array(n);
   const hist = new Uint32Array(256);
   for (let i = 0; i < n; i += 1) {
-    const l = 0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2];
+    const o = i << 2;
+    const l = 0.299 * px[o] + 0.587 * px[o + 1] + 0.114 * px[o + 2];
     lum[i] = l / 255;
     hist[l | 0] += 1;
   }
@@ -504,81 +384,27 @@ export const inkPhoto = (src, width, height, { focus = [0.5, 0.5], tone = "norma
     }
     return 1;
   };
-  const lo = percentile(0.02);
-  const hi = Math.max(lo + 0.1, percentile(0.985));
-  const gamma = tone === "soft" ? 0.78 : tone === "hard" ? 1.18 : 0.95;
-  for (let i = 0; i < n; i += 1) lum[i] = Math.pow(clamp((lum[i] - lo) / (hi - lo), 0, 1), gamma);
+  const lo = percentile(0.015);
+  const hi = Math.max(lo + 0.14, percentile(0.985));
+  const gamma = tone === "soft" ? 0.86 : tone === "hard" ? 1.08 : 0.94;
+  const invSpan = 1 / (hi - lo);
 
-  // light blur before edge detection so skin texture does not turn to noise
-  const blur = new Float32Array(n);
-  for (let y = 0; y < h; y += 1) {
-    for (let x = 0; x < w; x += 1) {
-      let sum = 0;
-      let count = 0;
-      for (let oy = -1; oy <= 1; oy += 1) {
-        const yy = y + oy;
-        if (yy < 0 || yy >= h) continue;
-        for (let ox = -1; ox <= 1; ox += 1) {
-          const xx = x + ox;
-          if (xx < 0 || xx >= w) continue;
-          sum += lum[yy * w + xx];
-          count += 1;
-        }
-      }
-      blur[y * w + x] = sum / count;
-    }
-  }
-
-  const cell = Math.max(3.5, (Math.min(w, h) / 78) * cellScale);
-  const black = tone === "soft" ? 0.09 : tone === "hard" ? 0.24 : 0.16;
-  const white = tone === "soft" ? 0.8 : 0.87;
-  const edgeThreshold = tone === "soft" ? 0.42 : 0.32;
-  const aa = 0.9 / cell;
-  const k = Math.SQRT1_2 / cell;
-
-  for (let y = 0; y < h; y += 1) {
-    for (let x = 0; x < w; x += 1) {
-      const i = y * w + x;
-      const l = lum[i];
-      let inkAmount;
-      if (l < black) inkAmount = 1;
-      else if (l > white) inkAmount = 0;
-      else {
-        const coverage = ((white - l) / (white - black)) * 0.86;
-        const u = (x + y) * k;
-        const v = (x - y) * k;
-        const fu = u - Math.floor(u) - 0.5;
-        const fv = v - Math.floor(v) - 0.5;
-        const d = Math.sqrt(fu * fu + fv * fv);
-        const r = Math.sqrt(coverage / Math.PI);
-        inkAmount = 1 - smoothstep(r - aa, r + aa, d);
-      }
-      if (x > 0 && y > 0 && x < w - 1 && y < h - 1) {
-        const tl = blur[i - w - 1];
-        const t = blur[i - w];
-        const tr = blur[i - w + 1];
-        const l1 = blur[i - 1];
-        const r1 = blur[i + 1];
-        const bl = blur[i + w - 1];
-        const b = blur[i + w];
-        const br = blur[i + w + 1];
-        const gx = tr + 2 * r1 + br - tl - 2 * l1 - bl;
-        const gy = bl + 2 * b + br - tl - 2 * t - tr;
-        const mag = Math.sqrt(gx * gx + gy * gy);
-        if (mag > edgeThreshold) inkAmount = Math.max(inkAmount, Math.min(1, (mag - edgeThreshold) * 4));
-      }
-      const o = i * 4;
-      if (transparentPaper) {
-        px[o] = ink[0];
-        px[o + 1] = ink[1];
-        px[o + 2] = ink[2];
-        px[o + 3] = inkAmount * 255;
-      } else {
-        px[o] = paper[0] + (ink[0] - paper[0]) * inkAmount;
-        px[o + 1] = paper[1] + (ink[1] - paper[1]) * inkAmount;
-        px[o + 2] = paper[2] + (ink[2] - paper[2]) * inkAmount;
-        px[o + 3] = 255;
-      }
+  for (let i = 0; i < n; i += 1) {
+    const norm = Math.pow(clamp((lum[i] - lo) * invSpan, 0, 1), gamma);
+    // Gentle silver-gelatin film S-curve: pure clean B&W tonal continuity
+    const toneVal = norm * 0.65 + smoothstep(0.02, 0.98, norm) * 0.35;
+    const inkAmount = 1 - toneVal;
+    const o = i << 2;
+    if (transparentPaper) {
+      px[o] = ink[0];
+      px[o + 1] = ink[1];
+      px[o + 2] = ink[2];
+      px[o + 3] = inkAmount * 255;
+    } else {
+      px[o] = paper[0] + (ink[0] - paper[0]) * inkAmount;
+      px[o + 1] = paper[1] + (ink[1] - paper[1]) * inkAmount;
+      px[o + 2] = paper[2] + (ink[2] - paper[2]) * inkAmount;
+      px[o + 3] = 255;
     }
   }
   ctx.putImageData(image, 0, 0);
@@ -586,25 +412,48 @@ export const inkPhoto = (src, width, height, { focus = [0.5, 0.5], tone = "norma
   return canvas;
 };
 
-// ── page furniture ──────────────────────────────────────────────────────────
+// ── cached washi paper grain ────────────────────────────────────────────────
+
+let paperTile = null;
+const getPaperTile = () => {
+  if (paperTile) return paperTile;
+  const s = 512;
+  const canvas = makeCanvas(s, s);
+  const ctx = canvas.getContext("2d");
+  const rand = seeded(509);
+  ctx.fillStyle = PAPER;
+  ctx.fillRect(0, 0, s, s);
+  for (let i = 0; i < 1600; i += 1) {
+    ctx.globalAlpha = 0.028 + rand() * 0.04;
+    ctx.fillStyle = rand() > 0.5 ? "#8b7d63" : "#ffffff";
+    ctx.fillRect(rand() * s, rand() * s, 1 + rand() * 2, 1 + rand() * 1.4);
+  }
+  ctx.globalAlpha = 0.035;
+  ctx.strokeStyle = "#918168";
+  ctx.lineWidth = 0.8;
+  for (let i = 0; i < 120; i += 1) {
+    const x = rand() * s;
+    const y = rand() * s;
+    const a = rand() * Math.PI;
+    const len = 6 + rand() * 16;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len);
+    ctx.stroke();
+  }
+  paperTile = canvas;
+  return paperTile;
+};
 
 const paper = (g) => {
-  const { ctx, W, H, rand, page } = g;
-  ctx.fillStyle = PAPER;
+  const { ctx, W, H, page } = g;
+  ctx.fillStyle = ctx.createPattern(getPaperTile(), "repeat");
   ctx.fillRect(0, 0, W, H);
-  // fibres and specks
-  ctx.save();
-  for (let i = 0; i < 2600; i += 1) {
-    ctx.globalAlpha = 0.03 + rand() * 0.05;
-    ctx.fillStyle = rand() > 0.5 ? "#8b7d63" : "#ffffff";
-    ctx.fillRect(rand() * W, rand() * H, 1 + rand() * 2, 1 + rand() * 1.5);
-  }
-  ctx.restore();
-  // faint ageing toward the outer edge (spine side stays clean)
+  // Soft deckle warmth toward outer edge
   const outerX = page.side === "right" ? W : 0;
-  const grad = ctx.createLinearGradient(outerX, 0, page.side === "right" ? W * 0.82 : W * 0.18, 0);
-  grad.addColorStop(0, "rgba(150,120,70,0.10)");
-  grad.addColorStop(1, "rgba(150,120,70,0)");
+  const grad = ctx.createLinearGradient(outerX, 0, page.side === "right" ? W * 0.84 : W * 0.16, 0);
+  grad.addColorStop(0, "rgba(145,115,68,0.09)");
+  grad.addColorStop(1, "rgba(145,115,68,0)");
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, W, H);
 };
@@ -612,28 +461,282 @@ const paper = (g) => {
 const pageNumber = (g) => {
   const { ctx, W, H, u, page } = g;
   ctx.save();
-  ctx.font = font(17 * u, "ui", "700");
-  ctx.fillStyle = INK;
+  ctx.font = font(17.5 * u, "mono", "600");
+  ctx.fillStyle = "#3a322b";
   ctx.textBaseline = "middle";
-  const y = H - 30 * u;
+  const y = H - 28 * u;
+  const num = String(page.number).padStart(2, "0");
   if (page.side === "right") {
     ctx.textAlign = "right";
-    ctx.fillText(String(page.number), W - 40 * u, y);
+    ctx.fillText(`VOL.01  //  P.${num}`, W - 40 * u, y);
   } else {
     ctx.textAlign = "left";
-    ctx.fillText(String(page.number), 40 * u, y);
+    ctx.fillText(`P.${num}  //  ARCHIVAL`, 40 * u, y);
   }
+  ctx.restore();
+};
+
+// ── bespoke project technical vector-ink schematics ─────────────────────────
+
+const drawProjectFigure = (g, fig, figureKey, inverted) => {
+  const { ctx, u } = g;
+  const stroke = inverted ? PAPER : INK;
+  const muted = inverted ? "rgba(242,237,226,0.35)" : "rgba(20,17,15,0.28)";
+  const accent = SHU;
+  const bg = inverted ? "rgba(242,237,226,0.04)" : "rgba(20,17,15,0.035)";
+
+  ctx.save();
+  ctx.fillStyle = bg;
+  ctx.fillRect(fig.x, fig.y, fig.w, fig.h);
+  ctx.strokeStyle = muted;
+  ctx.lineWidth = 1.4 * u;
+  ctx.strokeRect(fig.x, fig.y, fig.w, fig.h);
+
+  // Micro calibration grid inside schematic box
+  ctx.strokeStyle = muted;
+  ctx.lineWidth = 0.6 * u;
+  for (let gx = 0.25; gx < 1; gx += 0.25) {
+    ctx.beginPath();
+    ctx.moveTo(fig.x + fig.w * gx, fig.y);
+    ctx.lineTo(fig.x + fig.w * gx, fig.y + fig.h);
+    ctx.stroke();
+  }
+  for (let gy = 0.25; gy < 1; gy += 0.25) {
+    ctx.beginPath();
+    ctx.moveTo(fig.x, fig.y + fig.h * gy);
+    ctx.lineTo(fig.x + fig.w, fig.y + fig.h * gy);
+    ctx.stroke();
+  }
+
+  const cx = fig.x + fig.w / 2;
+  const cy = fig.y + fig.h * 0.48;
+  const s = Math.min(fig.w, fig.h);
+
+  ctx.strokeStyle = stroke;
+  ctx.fillStyle = stroke;
+  ctx.lineWidth = 1.8 * u;
+
+  switch (figureKey) {
+    case "iris": {
+      // Multi-turn conversational state graph + waveform
+      const nodes = [
+        [cx - s * 0.24, cy - s * 0.18],
+        [cx + s * 0.24, cy - s * 0.22],
+        [cx, cy + s * 0.02],
+        [cx - s * 0.22, cy + s * 0.24],
+        [cx + s * 0.24, cy + s * 0.22]
+      ];
+      ctx.beginPath();
+      [
+        [0, 2], [1, 2], [2, 3], [2, 4], [0, 1]
+      ].forEach(([a, b]) => {
+        ctx.moveTo(nodes[a][0], nodes[a][1]);
+        ctx.lineTo(nodes[b][0], nodes[b][1]);
+      });
+      ctx.stroke();
+      nodes.forEach(([nx, ny], idx) => {
+        ctx.fillStyle = idx === 2 ? accent : inverted ? INK : PAPER;
+        ctx.beginPath();
+        ctx.arc(nx, ny, idx === 2 ? s * 0.085 : s * 0.058, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = stroke;
+        ctx.stroke();
+      });
+      break;
+    }
+    case "resume": {
+      // Document AST blocks + radial ATS arc gauge
+      const docW = fig.w * 0.42;
+      const docH = fig.h * 0.56;
+      const dx = fig.x + fig.w * 0.12;
+      const dy = fig.y + fig.h * 0.16;
+      ctx.strokeRect(dx, dy, docW, docH);
+      for (let i = 0; i < 4; i += 1) {
+        ctx.fillRect(dx + docW * 0.15, dy + docH * (0.2 + i * 0.18), docW * (i === 0 ? 0.5 : 0.7), 2.5 * u);
+      }
+      const gx = fig.x + fig.w * 0.75;
+      const gy = cy;
+      const gr = s * 0.19;
+      ctx.beginPath();
+      ctx.arc(gx, gy, gr, 0, Math.PI * 2);
+      ctx.strokeStyle = muted;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(gx, gy, gr, -Math.PI / 2, Math.PI * 0.92);
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 4 * u;
+      ctx.stroke();
+      break;
+    }
+    case "roomsync": {
+      // Dual peer nodes + synchronized phase wave
+      const r1 = [fig.x + fig.w * 0.2, cy - s * 0.18];
+      const r2 = [fig.x + fig.w * 0.8, cy - s * 0.18];
+      ctx.strokeRect(r1[0] - 12 * u, r1[1] - 10 * u, 24 * u, 20 * u);
+      ctx.strokeRect(r2[0] - 12 * u, r2[1] - 10 * u, 24 * u, 20 * u);
+      ctx.beginPath();
+      ctx.setLineDash([4 * u, 4 * u]);
+      ctx.moveTo(r1[0] + 14 * u, r1[1]);
+      ctx.lineTo(r2[0] - 14 * u, r2[1]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      for (let t = 0; t <= 40; t += 1) {
+        const px = fig.x + fig.w * 0.12 + (t / 40) * fig.w * 0.76;
+        const py = cy + s * 0.16 + Math.sin((t / 40) * Math.PI * 4) * s * 0.11;
+        if (t === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.strokeStyle = accent;
+      ctx.stroke();
+      break;
+    }
+    case "treeman": {
+      // Accessible hub-bridge diamond + branch graph
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - s * 0.24);
+      ctx.lineTo(cx + s * 0.24, cy);
+      ctx.lineTo(cx, cy + s * 0.24);
+      ctx.lineTo(cx - s * 0.24, cy);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(cx, cy, s * 0.08, 0, Math.PI * 2);
+      ctx.fillStyle = accent;
+      ctx.fill();
+      [[-0.24, 0], [0.24, 0], [0, -0.24], [0, 0.24]].forEach(([ox, oy]) => {
+        ctx.beginPath();
+        ctx.arc(cx + ox * s, cy + oy * s, s * 0.036, 0, Math.PI * 2);
+        ctx.fillStyle = stroke;
+        ctx.fill();
+      });
+      break;
+    }
+    case "star98": {
+      // Box-whisker & district distribution histogram
+      const baseLine = fig.y + fig.h * 0.72;
+      ctx.beginPath();
+      ctx.moveTo(fig.x + fig.w * 0.12, baseLine);
+      ctx.lineTo(fig.x + fig.w * 0.88, baseLine);
+      ctx.moveTo(fig.x + fig.w * 0.16, fig.y + fig.h * 0.16);
+      ctx.lineTo(fig.x + fig.w * 0.16, baseLine);
+      ctx.stroke();
+      const heights = [0.28, 0.52, 0.74, 0.62, 0.44, 0.34];
+      const bw = (fig.w * 0.64) / heights.length;
+      heights.forEach((hv, i) => {
+        const bh = fig.h * 0.52 * hv;
+        const bx = fig.x + fig.w * 0.2 + i * bw;
+        ctx.fillStyle = i === 2 ? accent : stroke;
+        ctx.fillRect(bx, baseLine - bh, bw * 0.68, bh);
+      });
+      break;
+    }
+    case "placement": {
+      // Relational SQL join blocks
+      const boxes = [
+        [fig.x + fig.w * 0.14, fig.y + fig.h * 0.18],
+        [fig.x + fig.w * 0.54, fig.y + fig.h * 0.18],
+        [fig.x + fig.w * 0.34, fig.y + fig.h * 0.52]
+      ];
+      boxes.forEach(([bx, by], i) => {
+        ctx.strokeStyle = i === 2 ? accent : stroke;
+        ctx.strokeRect(bx, by, fig.w * 0.32, fig.h * 0.22);
+        ctx.fillStyle = i === 2 ? accent : stroke;
+        ctx.fillRect(bx, by, fig.w * 0.32, fig.h * 0.06);
+      });
+      ctx.strokeStyle = stroke;
+      ctx.beginPath();
+      ctx.moveTo(fig.x + fig.w * 0.3, fig.y + fig.h * 0.4);
+      ctx.lineTo(fig.x + fig.w * 0.44, fig.y + fig.h * 0.52);
+      ctx.moveTo(fig.x + fig.w * 0.7, fig.y + fig.h * 0.4);
+      ctx.lineTo(fig.x + fig.w * 0.56, fig.y + fig.h * 0.52);
+      ctx.stroke();
+      break;
+    }
+    case "predictor": {
+      // Scatter cloud + fitted multivariate regression line
+      const axX = fig.x + fig.w * 0.15;
+      const axY = fig.y + fig.h * 0.72;
+      ctx.beginPath();
+      ctx.moveTo(axX, fig.y + fig.h * 0.16);
+      ctx.lineTo(axX, axY);
+      ctx.lineTo(fig.x + fig.w * 0.88, axY);
+      ctx.stroke();
+      const pts = [[0.2, 0.62], [0.32, 0.54], [0.42, 0.58], [0.54, 0.41], [0.66, 0.36], [0.78, 0.25]];
+      pts.forEach(([px, py]) => {
+        ctx.beginPath();
+        ctx.arc(fig.x + fig.w * px, fig.y + fig.h * py, 3 * u, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 2.4 * u;
+      ctx.beginPath();
+      ctx.moveTo(fig.x + fig.w * 0.18, fig.y + fig.h * 0.66);
+      ctx.lineTo(fig.x + fig.w * 0.84, fig.y + fig.h * 0.21);
+      ctx.stroke();
+      break;
+    }
+    case "zoet": {
+      // 2x2 WebRTC tiles + OpenCV gaze target reticle
+      const gw = fig.w * 0.34;
+      const gh = fig.h * 0.26;
+      const gx = fig.x + fig.w * 0.14;
+      const gy = fig.y + fig.h * 0.16;
+      [
+        [gx, gy],
+        [gx + gw + 8 * u, gy],
+        [gx, gy + gh + 8 * u],
+        [gx + gw + 8 * u, gy + gh + 8 * u]
+      ].forEach(([tx, ty], i) => {
+        ctx.strokeStyle = i === 0 ? accent : stroke;
+        ctx.strokeRect(tx, ty, gw, gh);
+      });
+      // Reticle in frame 0
+      const rx = gx + gw / 2;
+      const ry = gy + gh / 2;
+      ctx.strokeStyle = accent;
+      ctx.beginPath();
+      ctx.arc(rx, ry, gh * 0.28, 0, Math.PI * 2);
+      ctx.moveTo(rx - gh * 0.38, ry);
+      ctx.lineTo(rx + gh * 0.38, ry);
+      ctx.moveTo(rx, ry - gh * 0.38);
+      ctx.lineTo(rx, ry + gh * 0.38);
+      ctx.stroke();
+      break;
+    }
+    default: {
+      // IoT Tracker exploded orthographic bearing rings & housing
+      [0.28, 0.19, 0.1].forEach((rr, idx) => {
+        ctx.strokeStyle = idx === 2 ? accent : stroke;
+        ctx.beginPath();
+        ctx.arc(cx, cy, s * rr, 0, Math.PI * 2);
+        ctx.stroke();
+      });
+      ctx.strokeStyle = stroke;
+      ctx.beginPath();
+      ctx.moveTo(cx - s * 0.34, cy);
+      ctx.lineTo(cx + s * 0.34, cy);
+      ctx.moveTo(cx, cy - s * 0.34);
+      ctx.lineTo(cx, cy + s * 0.34);
+      ctx.stroke();
+      break;
+    }
+  }
+
+  // Plate legend caption at bottom of schematic
+  ctx.font = font(14.5 * u, "mono", "600");
+  ctx.fillStyle = inverted ? "rgba(242,237,226,0.82)" : "rgba(20,17,15,0.78)";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "bottom";
+  ctx.fillText(`FIG.${String(g._figNo ?? 1).padStart(2, "0")}`, fig.x + 8 * u, fig.y + fig.h - 6 * u);
   ctx.restore();
 };
 
 // ── block drawers ───────────────────────────────────────────────────────────
 
-// the hyacinths are busy: crop in on him and print light so the shirt pops
-const CLOSING_INK = { focus: [0.5, 0.74], zoom: 1.5, tone: "soft", cellScale: 1.3 };
+const CLOSING_INK = { focus: [0.5, 0.72], zoom: 1.48, tone: "soft", cellScale: 0.95 };
 const CLOSING_PANEL = 0.8;
 
-// Inks every photograph a page will need, at its exact size, ahead of time.
-// The pixel work (tens of ms per photo) then never lands mid-page-turn.
 export const warmPagePhotos = (page, height) => {
   const H = Math.round(height);
   const W = Math.round(H * PAGE_ASPECT);
@@ -649,98 +752,107 @@ export const warmPagePhotos = (page, height) => {
 const DRAW = {
   header(g, { data }, r) {
     const { ctx, u } = g;
-    const tagSize = data.compact ? 15 * u : 17 * u;
-    blackTag(g, data.label, r.x, r.y, tagSize);
-    const jpSize = data.compact ? 22 * u : 30 * u;
-    const jpCol = data.jp ? jpSize * 1.6 : 0;
+    const tagSize = data.compact ? 14.5 * u : 16 * u;
+    const tagBox = monoTag(g, data.label.toUpperCase(), r.x, r.y, tagSize);
+    const jpSize = data.compact ? 22 * u : 28 * u;
+    const jpCol = data.jp ? jpSize * 1.5 : 0;
     if (data.compact) {
-      const size = fitSize(ctx, data.title, r.w - jpCol - 210 * u, 34 * u);
+      const startX = r.x + tagBox.w + 16 * u;
+      const availW = r.w - (startX - r.x) - jpCol - 10 * u;
+      const size = fitSize(ctx, data.title, availW, 30 * u, "display", "800");
       ctx.save();
-      ctx.font = font(size);
+      ctx.font = font(size, "display", "800");
       ctx.fillStyle = INK;
       ctx.textBaseline = "middle";
       ctx.textAlign = "left";
-      ctx.fillText(data.title, r.x + 200 * u, r.y + tagSize * 0.8);
+      ctx.fillText(data.title, startX, r.y + tagBox.h * 0.5);
       if (data.jp) {
         ctx.font = font(jpSize * 0.8, "ui", "700");
         ctx.textAlign = "right";
-        ctx.fillText(data.jp, r.x + r.w, r.y + tagSize * 0.8);
+        ctx.fillText(data.jp, r.x + r.w, r.y + tagBox.h * 0.5);
       }
       ctx.restore();
-      brushStroke(g, r.x, r.y + r.h - 6 * u, r.x + r.w, r.y + r.h - 8 * u, 5 * u);
+      brushStroke(g, r.x, r.y + r.h - 5 * u, r.x + r.w, r.y + r.h - 7 * u, 4 * u);
       return;
     }
-    const maxTitle = Math.min(data.big ? 96 * u : 70 * u, r.h - tagSize * 1.7 - 16 * u);
+    const maxTitle = Math.min(data.big ? 78 * u : 62 * u, r.h - tagSize * 1.8 - 16 * u);
     const glyphs = [...(data.jp ?? "")].length;
-    const fitJp = glyphs ? Math.min(jpSize, (r.h - 4 * u) / (glyphs * 1.04 + 0.45)) : 0;
-    const titleSize = fitSize(ctx, data.title, r.w - (glyphs ? fitJp * 1.7 : 0) - 6 * u, maxTitle);
-    const baseline = r.y + tagSize * 1.55 + titleSize * 0.98;
+    const fitJp = glyphs ? Math.min(jpSize, (r.h - 4 * u) / (glyphs * 1.04 + 0.4)) : 0;
+    const titleSize = fitSize(ctx, data.title, r.w - (glyphs ? fitJp * 1.65 : 0) - 8 * u, maxTitle, "display", "800");
+    const baseline = r.y + tagSize * 1.7 + titleSize * 0.94;
     ctx.save();
-    ctx.font = font(titleSize);
+    ctx.font = font(titleSize, "display", "800");
     ctx.fillStyle = INK;
     ctx.textAlign = "left";
     ctx.fillText(data.title, r.x, baseline);
     ctx.restore();
-    brushStroke(g, r.x - 4 * u, baseline + 12 * u, r.x + r.w * 0.86, baseline + 8 * u, 8 * u);
+    brushStroke(g, r.x - 2 * u, baseline + 12 * u, r.x + r.w * 0.84, baseline + 9 * u, 6.5 * u);
     if (glyphs) {
       const jx = r.x + r.w - fitJp * 0.6;
       const height = glyphs * fitJp * 1.04;
-      gradientTone(g, { x: jx - fitJp * 0.75, y: r.y, w: fitJp * 1.5, h: height + fitJp * 0.4 }, 7, () => 0.18);
-      verticalText(g, data.jp, jx, r.y + fitJp * 0.15, fitJp, { outline: 6 * u });
+      gradientTone(g, { x: jx - fitJp * 0.7, y: r.y, w: fitJp * 1.4, h: height + fitJp * 0.35 }, 7, () => 0.16);
+      verticalText(g, data.jp, jx, r.y + fitJp * 0.14, fitJp, { outline: 5 * u });
     }
   },
 
   tocHeader(g, { data }, r) {
     const { ctx, u } = g;
-    const kanjiSize = 120 * u;
-    const kx = r.x + r.w - kanjiSize * 0.62;
-    gradientTone(g, { x: r.x + r.w - kanjiSize * 1.35, y: r.y - 10 * u, w: kanjiSize * 1.45, h: r.h + 10 * u }, 8, (nx, ny) => 0.05 + ny * 0.45);
-    verticalText(g, data.jp, kx, r.y + 4 * u, kanjiSize * 0.78, { outline: 10 * u });
-    blackTag(g, data.label, r.x, r.y, 17 * u);
-    const size = fitSize(ctx, data.title, r.w - kanjiSize * 1.5, 78 * u);
-    ctx.font = font(size);
+    const kanjiSize = 112 * u;
+    const kx = r.x + r.w - kanjiSize * 0.6;
+    gradientTone(g, { x: r.x + r.w - kanjiSize * 1.32, y: r.y - 6 * u, w: kanjiSize * 1.38, h: r.h + 4 * u }, 8, (nx, ny) => 0.05 + ny * 0.38);
+    verticalText(g, data.jp, kx, r.y + 4 * u, kanjiSize * 0.74, { outline: 9 * u });
+    monoTag(g, data.label.toUpperCase(), r.x, r.y, 16 * u);
+    const size = fitSize(ctx, data.title, r.w - kanjiSize * 1.45, 68 * u, "display", "800");
+    ctx.font = font(size, "display", "800");
     ctx.fillStyle = INK;
-    ctx.fillText(data.title, r.x, r.y + 27 * u + size);
-    brushStroke(g, r.x - 4 * u, r.y + 50 * u + size, r.x + r.w - kanjiSize * 1.45, r.y + 46 * u + size, 8 * u);
-    ctx.font = font(18 * u, "ui", "500");
-    ctx.fillText("Tap a chapter to jump there.", r.x, r.y + 92 * u + size);
+    ctx.fillText(data.title, r.x, r.y + 32 * u + size);
+    brushStroke(g, r.x - 2 * u, r.y + 52 * u + size, r.x + r.w - kanjiSize * 1.4, r.y + 49 * u + size, 6.5 * u);
+    ctx.font = font(21 * u, "ui", "600");
+    ctx.fillStyle = "#2b241f";
+    ctx.fillText("Select any chapter to flip directly there.", r.x, r.y + 88 * u + size);
   },
 
   tocEntry(g, { data }, r) {
     const { ctx, u } = g;
     const mid = r.y + r.h / 2;
-    const numberSize = Math.min(34 * u, r.h * 0.55);
+    const numberSize = Math.min(26 * u, r.h * 0.45);
+    const folio = String(data.pageNumber).padStart(2, "0");
     ctx.save();
     ctx.textBaseline = "middle";
-    ctx.font = font(numberSize);
+    ctx.font = font(numberSize, "mono", "600");
     ctx.textAlign = "right";
-    ctx.fillStyle = INK;
-    ctx.fillText(String(data.pageNumber), r.x + r.w, mid + 2 * u);
-    const numberW = ctx.measureText(String(data.pageNumber)).width;
+    ctx.fillStyle = SHU;
+    ctx.fillText(folio, r.x + r.w, mid + 2 * u);
+    const numberW = ctx.measureText(folio).width;
+
     ctx.textAlign = "left";
-    const labelSize = Math.min(14 * u, r.h * 0.22);
-    ctx.font = font(labelSize, "ui", "700");
-    ctx.fillStyle = "#5b5148";
-    const labelText = data.label ? `${data.label}  ${data.jp}` : data.jp;
+    const labelSize = Math.min(16 * u, r.h * 0.25);
+    ctx.font = font(labelSize, "mono", "600");
+    ctx.fillStyle = "#3e3730";
+    const labelText = data.label ? `${data.label.toUpperCase()}  ·  ${data.jp}` : data.jp;
     ctx.fillText(labelText, r.x, r.y + labelSize * 0.9);
-    const titleSize = fitSize(ctx, data.title, r.w - numberW - 70 * u, Math.min(32 * u, r.h * 0.48));
-    ctx.font = font(titleSize);
+
+    const titleSize = fitSize(ctx, data.title, r.w - numberW - 76 * u, Math.min(31 * u, r.h * 0.46), "display", "700");
+    ctx.font = font(titleSize, "display", "700");
     ctx.fillStyle = INK;
-    const titleY = r.y + labelSize * 1.8 + titleSize * 0.5;
+    const titleY = r.y + labelSize * 1.85 + titleSize * 0.48;
     ctx.fillText(data.title, r.x, titleY);
     const titleW = ctx.measureText(data.title).width;
-    // dotted leader
-    ctx.fillStyle = INK;
-    for (let x = r.x + titleW + 14 * u; x < r.x + r.w - numberW - 14 * u; x += 11 * u) {
-      ctx.beginPath();
-      ctx.arc(x, titleY + titleSize * 0.18, 1.8 * u, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
-    ctx.save();
-    ctx.strokeStyle = INK;
-    ctx.globalAlpha = 0.35;
+
+    // Fine editorial leader rule
+    ctx.strokeStyle = "rgba(20,17,15,0.28)";
     ctx.lineWidth = 1.2 * u;
+    ctx.setLineDash([2 * u, 6 * u]);
+    ctx.beginPath();
+    ctx.moveTo(r.x + titleW + 14 * u, titleY + 3 * u);
+    ctx.lineTo(r.x + r.w - numberW - 14 * u, titleY + 3 * u);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    ctx.save();
+    ctx.strokeStyle = "rgba(20,17,15,0.22)";
+    ctx.lineWidth = 1.1 * u;
     ctx.beginPath();
     ctx.moveTo(r.x, r.y + r.h);
     ctx.lineTo(r.x + r.w, r.y + r.h);
@@ -750,29 +862,21 @@ const DRAW = {
 
   tocFooter(g, _block, r) {
     const { ctx, u } = g;
-    dotTone(g, r, 7, 0.16);
-    inkRect(g, r.x, r.y, r.w, r.h, 2.6);
+    dotTone(g, r, 7, 0.12);
+    inkRect(g, r.x, r.y, r.w, r.h, 2.2);
     const cx = r.x + r.w * 0.5;
     const cy = r.y + r.h * 0.5;
     ctx.save();
     ctx.fillStyle = PAPER;
-    ctx.fillRect(cx - r.w * 0.36, cy - 24 * u, r.w * 0.72, 48 * u);
-    ctx.font = font(19 * u, "ui", "700");
+    ctx.fillRect(cx - r.w * 0.44, cy - 24 * u, r.w * 0.88, 48 * u);
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.6 * u;
+    ctx.strokeRect(cx - r.w * 0.44, cy - 24 * u, r.w * 0.88, 48 * u);
+    ctx.font = font(16.5 * u, "mono", "600");
     ctx.fillStyle = INK;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText("This volume reads right to left", cx + 16 * u, cy);
-    // little right-to-left arrow
-    const ax = cx - r.w * 0.31;
-    ctx.lineWidth = 3 * u;
-    ctx.strokeStyle = INK;
-    ctx.beginPath();
-    ctx.moveTo(ax + 30 * u, cy);
-    ctx.lineTo(ax, cy);
-    ctx.moveTo(ax + 10 * u, cy - 9 * u);
-    ctx.lineTo(ax, cy);
-    ctx.lineTo(ax + 10 * u, cy + 9 * u);
-    ctx.stroke();
+    ctx.fillText("◀  READS RIGHT TO LEFT  ·  右から左へ", cx, cy + 1 * u);
     ctx.restore();
   },
 
@@ -782,69 +886,107 @@ const DRAW = {
     if (photo) ctx.drawImage(photo, r.x, r.y, r.w, r.h);
     else
       panelClip(g, r, () => {
-        gradientTone(g, r, 8, (nx, ny) => 0.1 + ny * 0.5);
-        focusLines(g, r, r.x + r.w / 2, r.y + r.h / 2, { count: 120, inner: 0.35 });
+        gradientTone(g, r, 8, (nx, ny) => 0.1 + ny * 0.42);
+        focusLines(g, r, r.x + r.w / 2, r.y + r.h / 2, { count: 90, inner: 0.38 });
       });
+
     if (data.sfx) {
       ctx.save();
-      ctx.translate(r.x + r.w * 0.8, r.y + r.h * 0.2);
-      ctx.rotate(-0.16);
-      outlinedText(g, data.sfx, 0, 0, 58 * u, { fill: INK, stroke: PAPER, strokeWidth: 0.22, align: "center", baseline: "middle" });
+      ctx.translate(r.x + r.w * 0.83, r.y + r.h * 0.19);
+      ctx.rotate(-0.14);
+      outlinedText(g, data.sfx, 0, 0, 50 * u, { fill: INK, stroke: PAPER, strokeWidth: 0.22, family: "kanji", align: "center", baseline: "middle" });
       ctx.restore();
     }
-    inkRect(g, r.x, r.y, r.w, r.h, 3.6);
-    if (data.bubble) {
-      const [bx, by] = data.bubble.at;
-      balloon(g, data.bubble.text, r.x + r.w * bx, r.y + r.h * by, {
-        size: (data.bubble.size ?? 34) * u,
-        maxWidth: r.w * 0.34,
-        style: data.bubble.style,
-        tx: r.x + r.w * (bx + 0.2),
-        ty: r.y + r.h * (by + 0.24)
-      });
+    inkRect(g, r.x, r.y, r.w, r.h, 3.2);
+
+    if (data.plateNo) {
+      monoTag(g, data.plateNo, r.x + 12 * u, r.y + r.h - 34 * u, 14.5 * u, { bg: PAPER, fg: INK, border: INK });
+    }
+
+    // Editorial architectural callout box (replaces Comic Neue balloon)
+    if (data.callout) {
+      const boxW = r.w * 0.44;
+      const boxH = 56 * u;
+      const bx = r.x + 14 * u;
+      const by = r.y + 14 * u;
+      ctx.save();
+      ctx.fillStyle = PAPER;
+      ctx.fillRect(bx, by, boxW, boxH);
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.4 * u;
+      ctx.strokeRect(bx, by, boxW, boxH);
+      ctx.fillStyle = SHU;
+      ctx.fillRect(bx + 5 * u, by + 5 * u, 32 * u, boxH - 10 * u);
+      ctx.fillStyle = PAPER;
+      ctx.font = font(16 * u, "kanji");
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(data.callout.jp[0], bx + 21 * u, by + boxH / 2);
+      ctx.fillStyle = INK;
+      ctx.font = font(21 * u, "ui", "700");
+      ctx.textAlign = "left";
+      ctx.fillText(`“${data.callout.text}”`, bx + 46 * u, by + boxH / 2 + 1 * u);
+      ctx.restore();
     }
   },
 
+  // Clean non-overlapping profile bio plate
   nameCard(g, { data }, r) {
     const { ctx, u } = g;
-    panelClip(g, r, () => speedLines(g, { x: r.x, y: r.y, w: r.w, h: r.h * 0.6 }, 0, { count: 46, fade: 0.8 }));
-    const nameFit = fitWrapped(ctx, data.name, r.w * 0.98, r.h * 0.46, 84 * u, "display", "", 2, 1.02);
-    ctx.save();
-    let y = r.y + nameFit.size * 0.95;
+    const titleZoneH = r.h * 0.35;
+    panelClip(g, { x: r.x, y: r.y, w: r.w, h: titleZoneH }, () =>
+      speedLines(g, { x: r.x, y: r.y, w: r.w, h: titleZoneH }, 0, { count: 28, fade: 0.85, alpha: 0.32 })
+    );
+    const nameFit = fitWrapped(ctx, data.name, r.w * 0.96, titleZoneH, 60 * u, "display", "800", 2, 1.02);
+    let y = r.y + nameFit.size * 0.92;
     nameFit.lines.forEach((line) => {
-      outlinedText(g, line, r.x, y, nameFit.size, { fill: INK, stroke: PAPER, strokeWidth: 0.2 });
+      outlinedText(g, line, r.x, y, nameFit.size, { fill: INK, stroke: PAPER, strokeWidth: 0.18, family: "display", weight: "800" });
       y += nameFit.size * 1.02;
     });
+
+    // Hairline divider cleanly separates name from role block
+    const boxY = Math.max(y + 6 * u, r.y + titleZoneH + 6 * u);
+    ctx.save();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.6 * u;
+    ctx.beginPath();
+    ctx.moveTo(r.x, boxY);
+    ctx.lineTo(r.x + r.w, boxY);
+    ctx.stroke();
+
+    // Role in crisp Zen Kaku Gothic
+    const roleSize = fitSize(ctx, data.role, r.w * 1.75, 20 * u, "ui", "700", 16 * u);
+    ctx.font = font(roleSize, "ui", "700");
+    ctx.fillStyle = INK;
+    const roleLines = wrapText(ctx, data.role, r.w - 8 * u).slice(0, 2);
+    roleLines.forEach((line, i) => ctx.fillText(line, r.x, boxY + 28 * u + i * 27 * u));
+
+    const metaY = boxY + 28 * u + roleLines.length * 27 * u + 10 * u;
+    monoTag(g, data.college, r.x, metaY, 15.5 * u, { bg: INK, fg: PAPER });
+    if (data.location) {
+      monoTag(g, data.location.toUpperCase(), r.x + r.w, metaY, 15.5 * u, { bg: PAPER, fg: INK, border: INK, align: "right" });
+    }
     ctx.restore();
-    const box = narrationBox(g, data.role, r.x, y - nameFit.size * 0.45 + 10 * u, r.w, 21 * u, { maxLines: 3 });
-    blackTag(g, data.college, r.x, y - nameFit.size * 0.45 + box.h + 24 * u, 17 * u);
   },
 
   badge(g, { data }, r) {
-    const { ctx, u, rand } = g;
+    const { ctx, u } = g;
     ctx.save();
-    ctx.font = font(24 * u, "ui", "700");
-    const tw = ctx.measureText(data.text).width;
-    const w = tw + 70 * u;
-    const h = Math.min(r.h, 62 * u);
-    const x = r.x + r.w - w - 6 * u;
-    const y = r.y + (r.h - h) / 2;
-    ctx.translate(x + w / 2, y + h / 2);
-    ctx.rotate(-0.045);
     ctx.strokeStyle = INK;
-    ctx.lineWidth = 3.2 * u;
-    ctx.strokeRect(-w / 2, -h / 2, w, h);
-    ctx.lineWidth = 1.4 * u;
-    ctx.strokeRect(-w / 2 + 6 * u, -h / 2 + 6 * u, w - 12 * u, h - 12 * u);
+    ctx.lineWidth = 2.2 * u;
+    ctx.strokeRect(r.x, r.y + 4 * u, r.w, r.h - 8 * u);
+    ctx.fillStyle = SHU;
+    ctx.fillRect(r.x + 8 * u, r.y + 12 * u, 10 * u, r.h - 24 * u);
     ctx.fillStyle = INK;
-    ctx.textAlign = "center";
+    ctx.font = font(22 * u, "ui", "700");
     ctx.textBaseline = "middle";
-    ctx.fillText(data.text, 0, 2 * u);
-    // worn-stamp specks
-    ctx.fillStyle = PAPER;
-    for (let i = 0; i < 70; i += 1) {
-      ctx.globalAlpha = 0.5 + rand() * 0.5;
-      ctx.fillRect((rand() - 0.5) * w, (rand() - 0.5) * h, 1.5 * u, 1.5 * u);
+    ctx.textAlign = "left";
+    ctx.fillText(data.text, r.x + 30 * u, r.y + r.h / 2 + 1 * u);
+    if (data.colophon) {
+      ctx.font = font(14 * u, "mono", "600");
+      ctx.fillStyle = "#3e3730";
+      ctx.textAlign = "right";
+      ctx.fillText(data.colophon, r.x + r.w - 14 * u, r.y + r.h / 2 + 1 * u);
     }
     ctx.restore();
   },
@@ -852,44 +994,45 @@ const DRAW = {
   certCard(g, { data }, r) {
     const { ctx, u } = g;
     const flip = data.index % 2 === 1;
-    const sealW = r.w * 0.3;
+    const sealW = r.w * 0.25;
     const sealRect = { x: flip ? r.x + r.w - sealW : r.x, y: r.y, w: sealW, h: r.h };
-    gradientTone(g, sealRect, 7, (nx, ny) => 0.12 + (flip ? nx : 1 - nx) * 0.25 + ny * 0.2);
+    gradientTone(g, sealRect, 7, (nx, ny) => 0.1 + (flip ? nx : 1 - nx) * 0.2 + ny * 0.18);
     const sx = sealRect.x + sealW / 2;
     const sy = r.y + r.h / 2;
-    const sr = Math.min(sealW, r.h) * 0.34;
+    const sr = Math.min(sealW, r.h) * 0.33;
     ctx.save();
     ctx.fillStyle = PAPER;
     ctx.strokeStyle = INK;
-    ctx.lineWidth = 3 * u;
+    ctx.lineWidth = 2.4 * u;
     ctx.beginPath();
     ctx.arc(sx, sy, sr, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
+    ctx.strokeStyle = SHU;
     ctx.lineWidth = 1.4 * u;
     ctx.beginPath();
     ctx.arc(sx, sy, sr - 6 * u, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
-    verticalText(g, "修了", sx, sy - sr * 0.78, sr * 0.72);
-    inkRect(g, r.x, r.y, r.w, r.h, 3.2);
+    verticalText(g, "修了", sx, sy - sr * 0.78, sr * 0.7, { color: SHU });
+    inkRect(g, r.x, r.y, r.w, r.h, 2.8);
+
     const textX = flip ? r.x + 22 * u : r.x + sealW + 22 * u;
     const textW = r.w - sealW - 44 * u;
-    const nameFit = fitWrapped(ctx, data.name, textW, r.h * 0.5, 44 * u, "display", "", 2);
+    monoTag(g, `CERT.${String(data.index + 1).padStart(2, "0")}`, textX, r.y + 18 * u, 14.5 * u, { bg: PAPER, fg: SHU, border: SHU });
+    const nameFit = fitWrapped(ctx, data.name, textW, r.h * 0.44, 34 * u, "display", "700", 2);
     ctx.save();
     ctx.fillStyle = INK;
-    ctx.font = font(nameFit.size);
-    const blockH = nameFit.lines.length * nameFit.size * 1.05 + (data.issuer ? 34 * u : 0);
-    let y = r.y + (r.h - blockH) / 2 + nameFit.size * 0.85;
+    ctx.font = font(nameFit.size, "display", "700");
+    let y = r.y + 62 * u + nameFit.size * 0.72;
     nameFit.lines.forEach((line) => {
       ctx.fillText(line, textX, y);
-      y += nameFit.size * 1.05;
+      y += nameFit.size * 1.06;
     });
-    if (data.issuer) blackTag(g, data.issuer, textX, y - nameFit.size * 0.55 + 8 * u, 17 * u);
-    if (data.certificateUrl) {
-      ctx.font = font(15 * u, "ui", "700");
-      ctx.textAlign = "right";
-      ctx.fillText("Open certificate", r.x + r.w - 16 * u, r.y + r.h - 16 * u);
+    if (data.issuer) {
+      ctx.font = font(19.5 * u, "ui", "600");
+      ctx.fillStyle = "#2b241f";
+      ctx.fillText(`Issued by ${data.issuer}`, textX, r.y + r.h - 22 * u);
     }
     ctx.restore();
   },
@@ -897,23 +1040,27 @@ const DRAW = {
   hackCard(g, { data }, r) {
     const { ctx, u } = g;
     panelClip(g, r, () => {
-      speedLines(g, r, 0, { count: 26, fade: 0.9 });
-      ctx.fillStyle = PAPER;
-      ctx.fillRect(r.x, r.y, r.w * 0.72, r.h);
+      gradientTone(g, { x: r.x + r.w * 0.8, y: r.y, w: r.w * 0.2, h: r.h }, 8, (nx) => nx * 0.24);
     });
-    inkRect(g, r.x, r.y, r.w, r.h, 3);
-    const nameFit = fitWrapped(ctx, data.name, r.w * 0.66, r.h * (data.note ? 0.52 : 0.72), 40 * u, "display", "", 2);
+    inkRect(g, r.x, r.y, r.w, r.h, 2.6);
+    const idxTag = `LOG.${String(data.index + 1).padStart(2, "0")}`;
+    const tagBox = monoTag(g, idxTag, r.x + 14 * u, r.y + 14 * u, 14.5 * u, { bg: INK, fg: PAPER });
+    const nameFit = fitWrapped(ctx, data.name, r.w * 0.74 - tagBox.w, r.h * 0.56, 28 * u, "display", "700", 2);
     ctx.save();
     ctx.fillStyle = INK;
-    ctx.font = font(nameFit.size);
-    const blockH = nameFit.lines.length * nameFit.size * 1.05 + (data.note ? 30 * u : 0);
-    let y = r.y + (r.h - blockH) / 2 + nameFit.size * 0.85;
+    ctx.font = font(nameFit.size, "display", "700");
+    const textX = r.x + tagBox.w + 26 * u;
+    let y = r.y + 14 * u + nameFit.size * 0.85;
     nameFit.lines.forEach((line) => {
-      ctx.fillText(line, r.x + 20 * u, y);
+      ctx.fillText(line, textX, y);
       y += nameFit.size * 1.05;
     });
+    if (data.note) {
+      ctx.font = font(18.5 * u, "ui", "600");
+      ctx.fillStyle = SHU;
+      ctx.fillText(data.note, textX, r.y + r.h - 14 * u);
+    }
     ctx.restore();
-    if (data.note) blackTag(g, data.note, r.x + 20 * u, y - nameFit.size * 0.6 + 6 * u, 15 * u);
   },
 
   splash(g, { data }, r) {
@@ -921,114 +1068,149 @@ const DRAW = {
     panelClip(g, r, () => {
       ctx.fillStyle = PAPER;
       ctx.fillRect(r.x, r.y, r.w, r.h);
-      gradientTone(g, r, 7, (nx, ny) => 0.65 - ny * 0.55 + (1 - nx) * 0.1);
-      focusLines(g, r, r.x + r.w * 0.38, r.y + r.h * 0.62, { count: 170, inner: 0.24 });
+      gradientTone(g, r, 8, (nx, ny) => 0.48 - ny * 0.44 + (1 - nx) * 0.08);
     });
-    inkRect(g, r.x, r.y, r.w, r.h, 4);
-    blackTag(g, data.label, r.x + 16 * u, r.y + 16 * u, 18 * u, { invert: false });
-    const kanjiSize = 54 * u;
+    inkRect(g, r.x, r.y, r.w, r.h, 3.4);
+    monoTag(g, data.label.toUpperCase(), r.x + 18 * u, r.y + 18 * u, 16 * u, { bg: INK, fg: PAPER });
+
+    // Kanji chapter cartouche on top right
+    const kanjiSize = 46 * u;
+    const kh = [...data.kanji].length * kanjiSize * 1.04 + kanjiSize * 0.28;
     ctx.save();
     ctx.fillStyle = PAPER;
-    const kh = [...data.kanji].length * kanjiSize * 1.04 + kanjiSize * 0.3;
-    ctx.fillRect(r.x + r.w - kanjiSize * 1.55, r.y + 14 * u, kanjiSize * 1.3, kh);
+    ctx.fillRect(r.x + r.w - kanjiSize * 1.48, r.y + 14 * u, kanjiSize * 1.24, kh);
     ctx.restore();
-    inkRect(g, r.x + r.w - kanjiSize * 1.55, r.y + 14 * u, kanjiSize * 1.3, kh, 2.4);
-    verticalText(g, data.kanji, r.x + r.w - kanjiSize * 0.9, r.y + 14 * u + kanjiSize * 0.1, kanjiSize);
-    const titleSize = fitSize(ctx, data.title, r.w * 0.78, 132 * u);
-    outlinedText(g, data.title, r.x + 24 * u, r.y + r.h * 0.72, titleSize, { fill: PAPER, stroke: INK, strokeWidth: 0.2 });
-    if (data.jp) {
-      ctx.save();
-      ctx.font = font(26 * u, "display");
-      const w = ctx.measureText(data.jp).width + 24 * u;
-      ctx.fillStyle = INK;
-      ctx.fillRect(r.x + 24 * u, r.y + r.h * 0.72 + 18 * u, w, 40 * u);
-      ctx.fillStyle = PAPER;
-      ctx.textBaseline = "middle";
-      ctx.fillText(data.jp, r.x + 36 * u, r.y + r.h * 0.72 + 39 * u);
-      ctx.restore();
-    }
+    inkRect(g, r.x + r.w - kanjiSize * 1.48, r.y + 14 * u, kanjiSize * 1.24, kh, 2.2);
+    verticalText(g, data.kanji, r.x + r.w - kanjiSize * 0.86, r.y + 14 * u + kanjiSize * 0.1, kanjiSize);
+
+    const titleSize = fitSize(ctx, data.title, r.w * 0.72, 102 * u, "display", "800");
+    outlinedText(g, data.title, r.x + 20 * u, r.y + r.h * 0.62, titleSize, { fill: PAPER, stroke: INK, strokeWidth: 0.18, family: "display", weight: "800" });
+
     ctx.save();
-    ctx.font = font(18 * u, "ui", "700");
-    ctx.textAlign = "right";
-    const countText = `${data.count} ${data.count === 1 ? "project" : "projects"}`;
-    const cw = ctx.measureText(countText).width;
-    ctx.fillStyle = PAPER;
-    ctx.fillRect(r.x + r.w - cw - 36 * u, r.y + r.h - 50 * u, cw + 20 * u, 32 * u);
-    ctx.fillStyle = INK;
-    ctx.textBaseline = "middle";
-    ctx.fillText(countText, r.x + r.w - 26 * u, r.y + r.h - 34 * u);
+    if (data.arcTitle) {
+      ctx.font = font(22 * u, "ui", "700");
+      const arcW = ctx.measureText(data.arcTitle).width;
+      const ay = r.y + r.h * 0.62 + 34 * u;
+      ctx.fillStyle = PAPER;
+      ctx.fillRect(r.x + 16 * u, ay - 22 * u, arcW + 20 * u, 30 * u);
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.6 * u;
+      ctx.strokeRect(r.x + 16 * u, ay - 22 * u, arcW + 20 * u, 30 * u);
+      ctx.fillStyle = INK;
+      ctx.fillText(data.arcTitle, r.x + 26 * u, ay);
+    }
+    const countText = `${String(data.count).padStart(2, "0")} ${data.count === 1 ? "PROJECT" : "PROJECTS"}`;
+    monoTag(g, countText, r.x + r.w - 18 * u, r.y + r.h - 42 * u, 14.5 * u, { bg: PAPER, fg: INK, border: INK, align: "right" });
+    if (data.jp) monoTag(g, data.jp, r.x + 20 * u, r.y + r.h - 42 * u, 14.5 * u, { bg: SHU, fg: PAPER });
     ctx.restore();
   },
 
+  // Zero-collision two-column manga dossier card + bespoke vector-ink schematic!
   projectPanel(g, { data }, r) {
     const { ctx, u } = g;
-    const variant = data.variant % 4;
-    const inverted = variant === 2;
+    const inverted = data.variant === 2;
+    const bg = inverted ? INK : PAPER;
+    const fg = inverted ? PAPER : INK;
+    const subFg = inverted ? "rgba(242,237,226,0.9)" : "#241e19";
+    g._figNo = data.number;
+
     panelClip(g, r, () => {
-      ctx.fillStyle = inverted ? INK : PAPER;
+      ctx.fillStyle = bg;
       ctx.fillRect(r.x, r.y, r.w, r.h);
-      if (variant === 0) focusLines(g, r, r.x + r.w * 0.72, r.y + r.h * 0.5, { count: 110, inner: 0.42 });
-      if (variant === 1) gradientTone(g, r, 7, (nx, ny) => Math.max(0, 0.55 - nx * 0.5 - (1 - ny) * 0.25));
-      if (variant === 2) focusLines(g, r, r.x + r.w * 0.3, r.y + r.h * 0.5, { count: 90, inner: 0.5, color: PAPER, width: 0.7 });
-      if (variant === 3) {
-        speedLines(g, r, -0.35, { count: 40, fade: 0.8 });
-        ctx.fillStyle = PAPER;
-        ctx.beginPath();
-        ctx.moveTo(r.x, r.y + r.h * 0.42);
-        ctx.lineTo(r.x + r.w, r.y + r.h * 0.22);
-        ctx.lineTo(r.x + r.w, r.y + r.h);
-        ctx.lineTo(r.x, r.y + r.h);
-        ctx.closePath();
-        ctx.fill();
+      // Halftone accent strictly in the right graphic zone so typography stays razor-sharp
+      if (data.variant === 1) {
+        gradientTone(g, { x: r.x + r.w * 0.68, y: r.y, w: r.w * 0.32, h: r.h }, 7, (nx, ny) => Math.max(0, nx * 0.22 - ny * 0.14));
+      } else if (data.variant === 3) {
+        gradientTone(g, { x: r.x + r.w * 0.68, y: r.y, w: r.w * 0.32, h: r.h }, 7, (nx, ny) => nx * ny * 0.24);
       }
     });
-    inkRect(g, r.x, r.y, r.w, r.h, 3.6);
+    inkRect(g, r.x, r.y, r.w, r.h, 3.2, fg);
 
-    const pad = 22 * u;
-    const hasNote = Boolean(data.note);
-    const titleArea = { w: r.w - pad * 2 - (hasNote ? r.w * 0.06 : 0), h: r.h * (data.description ? 0.32 : 0.42) };
-    const fit = fitWrapped(ctx, data.title, titleArea.w, titleArea.h, 62 * u, "display", "", 3, 1.02);
-    const titleBlockH = fit.lines.length * fit.size * 1.02;
-    const anchorY = variant === 1 ? r.y + pad + fit.size * 0.9 : r.y + r.h - pad - titleBlockH + fit.size * 0.86 - (data.stack?.length ? 40 * u : 0);
-    let y = anchorY;
-    fit.lines.forEach((line) => {
-      outlinedText(g, line, r.x + pad, y, fit.size, inverted ? { fill: PAPER, stroke: INK, strokeWidth: 0.12 } : { fill: INK, stroke: PAPER, strokeWidth: 0.24 });
-      y += fit.size * 1.02;
-    });
-    blackTag(g, data.year, r.x + pad, variant === 1 ? r.y + r.h - pad - 26 * u : r.y + pad, 14 * u, { invert: inverted });
+    const pad = 14 * u;
+    const figW = Math.min(r.w * 0.3, r.h * 0.88);
+    const leftW = r.w - figW - pad * 3;
+    const lx = r.x + pad;
 
-    if (data.description) {
-      narrationBox(g, data.description, r.x + pad, variant === 1 ? y : r.y + pad + 36 * u, r.w * 0.62, 17 * u, { maxLines: 3 });
+    // 1. Top metadata row: [NO.01] + crisp editorial note badge
+    const idxStr = `NO.${String(data.number).padStart(2, "0")}`;
+    const idxTag = monoTag(g, idxStr, lx, r.y + pad, 14 * u, { bg: inverted ? SHU : INK, fg: PAPER });
+    if (data.note) {
+      ctx.save();
+      ctx.font = font(17 * u, "ui", "600");
+      ctx.fillStyle = inverted ? "#e7c877" : SHU;
+      ctx.textBaseline = "middle";
+      const noteText = wrapText(ctx, data.note, leftW - idxTag.w - 14 * u)[0] ?? "";
+      ctx.fillText(noteText, lx + idxTag.w + 10 * u, r.y + pad + idxTag.h / 2);
+      ctx.restore();
     }
-    if (data.stack?.length) {
-      let x = r.x + pad;
-      data.stack.slice(0, 5).forEach((item) => {
-        const { w } = blackTag(g, item, x, r.y + r.h - pad - 26 * u, 13 * u, { invert: !inverted, weight: "500" });
-        x += w + 6 * u;
-      });
-    }
-    if (hasNote) {
-      const bx = variant === 1 ? r.x + r.w * 0.7 : r.x + r.w * 0.68;
-      const by = variant === 1 ? r.y + r.h * 0.62 : r.y + r.h * 0.3;
-      balloon(g, data.note, bx, by, { size: 24 * u, maxWidth: r.w * 0.34, tx: bx - r.w * 0.16, ty: by + r.h * 0.2 });
-    }
-    // open-details mark
-    const mx = r.x + r.w - 26 * u;
-    const my = r.y + r.h - 26 * u;
+
+    // 2. Title strictly bounded below top row
+    const titleTop = r.y + pad + idxTag.h + 7 * u;
+    const maxTitleH = data.description ? r.h * 0.28 : r.h * 0.44;
+    const fit = fitWrapped(ctx, data.title, leftW, maxTitleH, 32 * u, "display", "800", 2, 1.04);
     ctx.save();
-    ctx.fillStyle = inverted ? PAPER : INK;
-    ctx.beginPath();
-    ctx.arc(mx, my, 13 * u, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = inverted ? INK : PAPER;
-    ctx.lineWidth = 3 * u;
-    ctx.beginPath();
-    ctx.moveTo(mx - 6 * u, my);
-    ctx.lineTo(mx + 6 * u, my);
-    ctx.moveTo(mx, my - 6 * u);
-    ctx.lineTo(mx, my + 6 * u);
-    ctx.stroke();
+    ctx.fillStyle = fg;
+    ctx.font = font(fit.size, "display", "800");
+    let ty = titleTop + fit.size * 0.84;
+    fit.lines.forEach((line) => {
+      ctx.fillText(line, lx, ty);
+      ty += fit.size * 1.04;
+    });
     ctx.restore();
+
+    // 3. Description cleanly bounded between title and stack pills
+    const stackRowH = 26 * u;
+    const descTop = ty + 3 * u;
+    const descBottom = r.y + r.h - pad - (data.stack?.length ? stackRowH + 8 * u : 0);
+    if (data.description && descBottom - descTop > 20 * u) {
+      ctx.save();
+      ctx.font = font(15.2 * u, "ui", "500");
+      ctx.fillStyle = subFg;
+      ctx.textBaseline = "top";
+      const lines = wrapText(ctx, data.description, leftW);
+      const lineH = 19 * u;
+      const maxLines = Math.max(1, Math.floor((descBottom - descTop) / lineH));
+      lines.slice(0, maxLines).forEach((line, i) => {
+        const out = i === maxLines - 1 && lines.length > maxLines ? `${line.slice(0, -3)}…` : line;
+        ctx.fillText(out, lx, descTop + i * lineH);
+      });
+      ctx.restore();
+    }
+
+    // 4. High-contrast tech stack pills at bottom-left
+    if (data.stack?.length) {
+      let sx = lx;
+      const sy = r.y + r.h - pad - 22 * u;
+      for (const item of data.stack.slice(0, 4)) {
+        ctx.font = font(13 * u, "mono", "600");
+        const estW = ctx.measureText(item).width + 14 * u;
+        if (sx + estW > lx + leftW + 4 * u) break;
+        const t = monoTag(g, item, sx, sy, 13 * u, {
+          bg: inverted ? "rgba(242,237,226,0.14)" : PAPER,
+          fg,
+          border: inverted ? "rgba(242,237,226,0.5)" : "rgba(20,17,15,0.45)",
+          padX: 0.45
+        });
+        sx += t.w + 6 * u;
+      }
+    }
+
+    // 5. Right-hand bespoke vector-ink technical schematic + open affordance
+    const figRect = {
+      x: r.x + r.w - figW - pad,
+      y: r.y + pad,
+      w: figW,
+      h: r.h - pad * 2 - 28 * u
+    };
+    drawProjectFigure(g, figRect, data.figure, inverted);
+
+    // Inspect dossier tag at bottom-right
+    monoTag(g, "OPEN +", r.x + r.w - pad, r.y + r.h - pad - 22 * u, 13.5 * u, {
+      bg: inverted ? PAPER : INK,
+      fg: inverted ? INK : PAPER,
+      align: "right",
+      padX: 0.55
+    });
   },
 
   teaser(g, { data }, r) {
@@ -1036,83 +1218,116 @@ const DRAW = {
     panelClip(g, r, () => {
       ctx.fillStyle = INK;
       ctx.fillRect(r.x, r.y, r.w, r.h);
-      focusLines(g, r, r.x + r.w * 0.42, r.y + r.h * 0.42, { count: 200, inner: 0.3, color: PAPER, width: 0.8 });
-      gradientTone(g, { x: r.x, y: r.y + r.h * 0.62, w: r.w, h: r.h * 0.38 }, 8, (nx, ny) => ny * 0.7);
+      // Clean architectural dot-grid blueprint
+      ctx.fillStyle = "rgba(242, 237, 226, 0.14)";
+      const step = 22 * u;
+      for (let y = r.y + step; y < r.y + r.h; y += step) {
+        for (let x = r.x + step; x < r.x + r.w; x += step) {
+          ctx.fillRect(x, y, 1.5 * u, 1.5 * u);
+        }
+      }
+      gradientTone(g, { x: r.x, y: r.y + r.h * 0.68, w: r.w, h: r.h * 0.32 }, 9, (nx, ny) => ny * 0.35, "rgba(242,237,226,0.16)");
     });
-    inkRect(g, r.x, r.y, r.w, r.h, 4);
-    const size = fitSize(ctx, data.title, r.w * 0.7, 140 * u);
-    outlinedText(g, data.title, r.x + r.w * 0.42, r.y + r.h * 0.42, size, { fill: PAPER, stroke: INK, strokeWidth: 0.2, align: "center", baseline: "middle" });
-    if (data.jp) {
-      ctx.save();
-      ctx.font = font(30 * u);
-      ctx.fillStyle = PAPER;
-      ctx.textAlign = "center";
-      ctx.fillText(data.jp, r.x + r.w * 0.42, r.y + r.h * 0.42 + size * 0.75);
-      ctx.restore();
-    }
-    balloon(g, "To be continued...", r.x + r.w * 0.38, r.y + r.h * 0.7, { size: 30 * u, maxWidth: r.w * 0.5, upper: false });
-    const ts = 96 * u;
+    inkRect(g, r.x, r.y, r.w, r.h, 3.4);
+
+    const pad = 28 * u;
+    monoTag(g, data.arc?.label ?? "NEXT VOLUME", r.x + pad, r.y + pad, 16 * u, { bg: SHU, fg: PAPER });
+
+    // Vertical Japanese "続く" seal box
+    const ts = 66 * u;
     ctx.save();
     ctx.fillStyle = PAPER;
-    ctx.fillRect(r.x + r.w - ts * 1.35, r.y + r.h * 0.5, ts * 1.2, ts * 2.4);
+    ctx.fillRect(r.x + r.w - ts * 1.45, r.y + pad, ts * 1.15, ts * 2.35);
     ctx.restore();
-    verticalText(g, "続く", r.x + r.w - ts * 0.75, r.y + r.h * 0.5 + ts * 0.12, ts);
-    brushStroke(g, r.x + r.w - ts * 1.4, r.y + r.h * 0.5 + ts * 2.55, r.x + r.w - ts * 0.05, r.y + r.h * 0.5 + ts * 2.35, 14 * u);
+    verticalText(g, "続く", r.x + r.w - ts * 0.87, r.y + pad + ts * 0.1, ts);
+
+    const size = fitSize(ctx, data.title, r.w * 0.68, 92 * u, "display", "800");
+    outlinedText(g, data.title, r.x + pad, r.y + r.h * 0.42, size, { fill: PAPER, stroke: INK, strokeWidth: 0.14, family: "display", weight: "800" });
+
+    ctx.save();
+    if (data.arc?.subtitle) {
+      ctx.font = font(29 * u, "ui", "700");
+      ctx.fillStyle = "#d4ae58";
+      ctx.fillText(data.arc.subtitle, r.x + pad, r.y + r.h * 0.42 + 44 * u);
+    }
+
+    // Horizon milestone ledger
+    const notes = data.arc?.notes ?? [];
+    notes.forEach((n, i) => {
+      const ny = r.y + r.h * 0.62 + i * 42 * u;
+      ctx.strokeStyle = "rgba(242,237,226,0.22)";
+      ctx.lineWidth = 1 * u;
+      ctx.beginPath();
+      ctx.moveTo(r.x + pad, ny + 18 * u);
+      ctx.lineTo(r.x + r.w - pad, ny + 18 * u);
+      ctx.stroke();
+      ctx.font = font(15.5 * u, "mono", "600");
+      ctx.fillStyle = "#d4ae58";
+      ctx.fillText(`[0${i + 1}]`, r.x + pad, ny);
+      ctx.font = font(20 * u, "ui", "600");
+      ctx.fillStyle = PAPER;
+      ctx.fillText(n, r.x + pad + 58 * u, ny);
+    });
+
+    monoTag(g, `${data.jp} // IN PROGRESS`, r.x + pad, r.y + r.h - pad - 28 * u, 15 * u, { bg: PAPER, fg: INK });
+    ctx.restore();
   },
 
   interlude(g, { data }, r) {
     const rand = g.rand;
-    const split = 0.36 + rand() * 0.1;
+    const split = 0.36 + rand() * 0.08;
     const a = { x: r.x, y: r.y, w: r.w, h: r.h * split - 9 * g.u };
     const b = { x: r.x, y: r.y + r.h * split + 9 * g.u, w: r.w * 0.48, h: r.h * (1 - split) - 9 * g.u };
     const c = { x: r.x + r.w * 0.52, y: b.y, w: r.w * 0.48, h: b.h };
-    panelClip(g, a, () => speedLines(g, a, data.seed % 2 ? 0.2 : -0.2, { count: 80 }));
-    panelClip(g, b, () => gradientTone(g, b, 7, (nx, ny) => ny * 0.75));
+    panelClip(g, a, () => speedLines(g, a, data.seed % 2 ? 0.18 : -0.18, { count: 48, alpha: 0.7 }));
+    panelClip(g, b, () => gradientTone(g, b, 7, (nx, ny) => ny * 0.6));
     panelClip(g, c, () => {
       g.ctx.fillStyle = INK;
       g.ctx.fillRect(c.x, c.y, c.w, c.h);
-      focusLines(g, c, c.x + c.w / 2, c.y + c.h / 2, { count: 90, inner: 0.25, color: PAPER, width: 0.7 });
+      focusLines(g, c, c.x + c.w / 2, c.y + c.h / 2, { count: 64, inner: 0.32, color: PAPER, width: 0.6 });
     });
-    [a, b, c].forEach((p) => inkRect(g, p.x, p.y, p.w, p.h, 3.4));
+    [a, b, c].forEach((p) => inkRect(g, p.x, p.y, p.w, p.h, 3));
   },
 
   contactRow(g, { data }, r) {
     const { ctx, u } = g;
-    inkRect(g, r.x, r.y, r.w, r.h, 2.4);
-    const s = r.h * 0.8;
+    inkRect(g, r.x, r.y, r.w, r.h, 2.2);
+    const s = r.h * 0.78;
     const sx = r.x + (r.h - s) / 2;
     const sy = r.y + (r.h - s) / 2;
     ctx.save();
     ctx.fillStyle = INK;
     ctx.fillRect(sx, sy, s, s);
     ctx.fillStyle = PAPER;
-    ctx.font = font(s * 0.42);
+    ctx.font = font(s * 0.4, "kanji");
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     const [a, b] = [...data.jp];
-    ctx.fillText(a, sx + s / 2, sy + s * 0.28);
-    if (b) ctx.fillText(b, sx + s / 2, sy + s * 0.73);
-    const tx = sx + s + 20 * u;
-    ctx.fillStyle = "#5b5148";
+    ctx.fillText(a, sx + s / 2, sy + s * 0.29);
+    if (b) ctx.fillText(b, sx + s / 2, sy + s * 0.72);
+
+    const tx = sx + s + 18 * u;
+    ctx.fillStyle = SHU;
     ctx.textAlign = "left";
-    ctx.font = font(15 * u, "ui", "700");
+    ctx.font = font(15 * u, "mono", "600");
     ctx.textBaseline = "alphabetic";
-    ctx.fillText(data.label, tx, r.y + r.h * 0.38);
+    ctx.fillText(data.label.toUpperCase(), tx, r.y + r.h * 0.36);
+
     ctx.fillStyle = INK;
-    const valueSize = fitSize(ctx, data.value, r.x + r.w - tx - 50 * u, 24 * u, "ui", "700");
+    const valueSize = fitSize(ctx, data.value, r.x + r.w - tx - 48 * u, 22.5 * u, "ui", "700");
     ctx.font = font(valueSize, "ui", "700");
-    ctx.fillText(data.value, tx, r.y + r.h * 0.76);
-    // outbound mark
-    const ax = r.x + r.w - 30 * u;
+    ctx.fillText(data.value, tx, r.y + r.h * 0.77);
+
+    const ax = r.x + r.w - 28 * u;
     const ay = r.y + r.h / 2;
     ctx.strokeStyle = INK;
-    ctx.lineWidth = 3 * u;
+    ctx.lineWidth = 2.6 * u;
     ctx.beginPath();
-    ctx.moveTo(ax - 9 * u, ay + 9 * u);
-    ctx.lineTo(ax + 9 * u, ay - 9 * u);
-    ctx.moveTo(ax - 4 * u, ay - 9 * u);
-    ctx.lineTo(ax + 9 * u, ay - 9 * u);
-    ctx.lineTo(ax + 9 * u, ay + 4 * u);
+    ctx.moveTo(ax - 8 * u, ay + 8 * u);
+    ctx.lineTo(ax + 8 * u, ay - 8 * u);
+    ctx.moveTo(ax - 3 * u, ay - 8 * u);
+    ctx.lineTo(ax + 8 * u, ay - 8 * u);
+    ctx.lineTo(ax + 8 * u, ay + 3 * u);
     ctx.stroke();
     ctx.restore();
   },
@@ -1124,27 +1339,33 @@ const DRAW = {
     if (photo) ctx.drawImage(photo, panel.x, panel.y, panel.w, panel.h);
     else
       panelClip(g, panel, () => {
-        gradientTone(g, panel, 7, (nx, ny) => 0.1 + ny * 0.4);
-        focusLines(g, panel, panel.x + panel.w / 2, panel.y + panel.h * 0.45, { count: 150, inner: 0.3 });
+        gradientTone(g, panel, 7, (nx, ny) => 0.1 + ny * 0.35);
+        focusLines(g, panel, panel.x + panel.w / 2, panel.y + panel.h * 0.45, { count: 90, inner: 0.35 });
       });
-    inkRect(g, panel.x, panel.y, panel.w, panel.h, 4);
-    const cy = r.y + r.h * 0.9;
+    inkRect(g, panel.x, panel.y, panel.w, panel.h, 3.4);
+
+    const cy = r.y + r.h * 0.895;
     const cx = r.x + r.w / 2;
-    const cr = 42 * u;
+    const cr = 38 * u;
     ctx.save();
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 4 * u;
+    ctx.strokeStyle = SHU;
+    ctx.lineWidth = 3.2 * u;
     ctx.beginPath();
     ctx.arc(cx, cy, cr, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.font = font(48 * u);
-    ctx.fillStyle = INK;
+    ctx.font = font(42 * u, "kanji");
+    ctx.fillStyle = SHU;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText("完", cx, cy + 3 * u);
+    ctx.fillText("完", cx, cy + 2 * u);
+
+    ctx.font = font(15 * u, "mono", "600");
+    ctx.fillStyle = "#3a322b";
+    ctx.fillText(`COLOPHON  //  ${(data.name ?? "").toUpperCase()}  //  VOL. 01`, cx, r.y + r.h - 3 * u);
     ctx.restore();
-    brushStroke(g, r.x + r.w * 0.08, cy, cx - cr - 16 * u, cy - 2 * u, 6 * u);
-    brushStroke(g, cx + cr + 16 * u, cy - 2 * u, r.x + r.w * 0.92, cy, 6 * u);
+
+    brushStroke(g, r.x + r.w * 0.06, cy, cx - cr - 18 * u, cy - 2 * u, 5 * u);
+    brushStroke(g, cx + cr + 18 * u, cy - 2 * u, r.x + r.w * 0.94, cy, 5 * u);
   }
 };
 
@@ -1168,7 +1389,6 @@ export const renderPage = (page, height) => {
   return canvas;
 };
 
-// Cheap stand-in used while a page whizzes past during a direct jump.
 export const renderSketchPage = (page, height) => {
   const H = Math.round(height);
   const W = Math.round(H * PAGE_ASPECT);

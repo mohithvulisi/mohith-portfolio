@@ -3,17 +3,14 @@ import { useStore } from "../store/useStore";
 import { isCoarsePointer } from "../utils/device";
 
 const LABELS = {
-  book: "Take the book",
-  open: "Open",
-  next: "Next",
-  prev: "Back",
-  close: "Close",
-  grab: "Drag to turn"
+  book: "SELECT",
+  open: "OPEN",
+  next: "NEXT ◀",
+  prev: "▶ BACK",
+  close: "CLOSE",
+  grab: "DRAG"
 };
 
-// The dot sits exactly on the pointer (no lag, so aiming never feels
-// floaty); only the ring trails it slightly. Positions are written straight to
-// the DOM; React only hears about mode changes.
 export function Cursor() {
   const dot = useRef();
   const ring = useRef();
@@ -44,36 +41,21 @@ export function Cursor() {
       dot.current?.classList.toggle("cursor--hidden", hidden);
       ring.current?.classList.toggle("cursor--hidden", hidden);
     };
-    // Manga impact lines on click. Removed on animationend, with a timeout
-    // backstop since background tabs may never fire that event.
-    const onDown = (e) => {
-      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-      const burst = document.createElement("div");
-      burst.className = "cursor-burst";
-      burst.setAttribute("aria-hidden", "true");
-      burst.style.left = `${e.clientX}px`;
-      burst.style.top = `${e.clientY}px`;
-      burst.addEventListener("animationend", () => burst.remove());
-      setTimeout(() => burst.remove(), 600);
-      document.body.appendChild(burst);
-    };
     const onLeave = toggle(true);
     const onEnter = toggle(false);
     const tick = () => {
-      rx += (x - rx) * 0.3;
-      ry += (y - ry) * 0.3;
+      rx += (x - rx) * 0.34;
+      ry += (y - ry) * 0.34;
       if (ring.current) ring.current.style.transform = `translate3d(${rx}px, ${ry}px, 0)`;
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerdown", onDown);
     document.addEventListener("pointerleave", onLeave);
     document.addEventListener("pointerenter", onEnter);
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerdown", onDown);
       document.removeEventListener("pointerleave", onLeave);
       document.removeEventListener("pointerenter", onEnter);
       root.classList.remove("custom-cursor");
@@ -92,7 +74,7 @@ export function Cursor() {
           </svg>
         </span>
         {(mode === "next" || mode === "prev" || mode === "close") && <span className={`cursor__arrow cursor__arrow--${mode}`} />}
-        {text && <span className="cursor__label">{text}</span>}
+        {text && <span className="cursor__label">[ {text} ]</span>}
       </div>
       <div ref={dot} className="cursor cursor-dot" aria-hidden="true">
         <span className="cursor__dot" />

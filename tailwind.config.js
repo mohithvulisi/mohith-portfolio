@@ -4,17 +4,19 @@ export default {
   theme: {
     extend: {
       colors: {
-        sumi: "#16120f",
-        washi: "#ece5d3",
-        emerald: { cloth: "#0e5a43", deep: "#083a2b", glow: "#3ee59a" },
-        foil: "#c9a24a",
+        sumi: "#14110f",
+        washi: "#f2ede2",
+        emerald: { cloth: "#0b4936", deep: "#072e22", glow: "#43d996" },
+        foil: "#d4ae58",
         amber: "#e8a65a",
-        shu: "#c2412d"
+        shu: "#b93824"
       },
       fontFamily: {
-        display: ['"Dela Gothic One"', '"Arial Black"', "sans-serif"],
+        display: ['"Syne"', '"Zen Kaku Gothic New"', "sans-serif"],
+        kanji: ['"Dela Gothic One"', '"Zen Kaku Gothic New"', "sans-serif"],
+        editorial: ['"Instrument Serif"', "Georgia", "serif"],
         ui: ['"Zen Kaku Gothic New"', "system-ui", "sans-serif"],
-        bubble: ['"Comic Neue"', '"Comic Sans MS"', "cursive"]
+        mono: ['"IBM Plex Mono"', "ui-monospace", "monospace"]
       }
     }
   },
