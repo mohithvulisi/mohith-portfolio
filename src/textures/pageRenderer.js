@@ -704,6 +704,60 @@ const drawProjectFigure = (g, fig, figureKey, inverted) => {
       ctx.stroke();
       break;
     }
+    case "chimtu": {
+      // 3D voxel desktop pet + window titlebar climb schematic
+      const floorY = fig.y + fig.h * 0.78;
+      ctx.strokeStyle = stroke;
+      ctx.beginPath();
+      ctx.moveTo(fig.x + fig.w * 0.12, floorY);
+      ctx.lineTo(fig.x + fig.w * 0.88, floorY);
+      ctx.stroke();
+
+      // Target desktop window frame with titlebar
+      const wx = fig.x + fig.w * 0.48;
+      const wy = fig.y + fig.h * 0.22;
+      const ww = fig.w * 0.36;
+      const wh = fig.h * 0.4;
+      ctx.strokeStyle = stroke;
+      ctx.strokeRect(wx, wy, ww, wh);
+      ctx.fillStyle = stroke;
+      ctx.fillRect(wx, wy, ww, fig.h * 0.08);
+
+      // Dashed parkour jump arc from floor to window edge
+      ctx.save();
+      ctx.strokeStyle = accent;
+      ctx.setLineDash([4 * u, 4 * u]);
+      ctx.beginPath();
+      ctx.moveTo(fig.x + fig.w * 0.3, floorY - s * 0.16);
+      ctx.quadraticCurveTo(fig.x + fig.w * 0.4, fig.y + fig.h * 0.16, wx, wy + wh * 0.35);
+      ctx.stroke();
+      ctx.restore();
+
+      // Voxel pet silhouette (head, torso, limbs + accent core)
+      const vx = fig.x + fig.w * 0.27;
+      const headS = s * 0.14;
+      const bodyW = s * 0.16;
+      const bodyH = s * 0.18;
+      const headY = floorY - s * 0.44;
+      const bodyY = headY + headS + 2 * u;
+      ctx.fillStyle = inverted ? INK : PAPER;
+      ctx.strokeStyle = stroke;
+      ctx.strokeRect(vx - headS / 2, headY, headS, headS);
+      ctx.fillRect(vx - bodyW / 2, bodyY, bodyW, bodyH);
+      ctx.strokeRect(vx - bodyW / 2, bodyY, bodyW, bodyH);
+      // Accent chest / visor voxel
+      ctx.fillStyle = accent;
+      ctx.fillRect(vx - bodyW * 0.24, bodyY + bodyH * 0.22, bodyW * 0.48, bodyH * 0.32);
+      // Legs to floor
+      ctx.strokeStyle = stroke;
+      ctx.beginPath();
+      ctx.moveTo(vx - bodyW * 0.25, bodyY + bodyH);
+      ctx.lineTo(vx - bodyW * 0.25, floorY);
+      ctx.moveTo(vx + bodyW * 0.25, bodyY + bodyH);
+      ctx.lineTo(vx + bodyW * 0.25, floorY);
+      ctx.stroke();
+      break;
+    }
     default: {
       // IoT Tracker exploded orthographic bearing rings & housing
       [0.28, 0.19, 0.1].forEach((rr, idx) => {

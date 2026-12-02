@@ -113,6 +113,15 @@ export const portfolio = {
           description: "Interactive mechanical teardown of a location tracker built on HTML5 Canvas image sequences driven by scroll position.",
           stack: ["JavaScript", "HTML5 Canvas", "CSS3", "Scroll FX"],
           repoUrl: "https://github.com/mohithvulisi/lot-tracker"
+        },
+        {
+          title: "Chimtu",
+          note: "3D Voxel Desktop Pet",
+          figure: "chimtu",
+          category: "Interfaces",
+          description: "Always-on-top 3D voxel desktop pet built with Electron and Three.js that obeys gravity, climbs windows, and cycles gym animations locally.",
+          stack: ["Electron", "Three.js", "WebGL", "Node.js"],
+          repoUrl: "https://github.com/mohithvulisi/chimtu"
         }
       ]
     }
