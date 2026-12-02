@@ -33,7 +33,11 @@ export const portfolio = {
           category: "AI & Systems",
           description: "Multi-turn conversational agent built in Python with persistent JSON context state, intent routing, and streamed LLM responses.",
           stack: ["Python", "NLP", "LLM APIs", "JSON State"],
-          repoUrl: "https://github.com/mohithvulisi/IRIS-AI"
+          repoUrl: "https://github.com/mohithvulisi/IRIS-AI",
+          images: [
+            "/assets/projects/iris-chat.webp",
+            "/assets/projects/iris-welcome.webp"
+          ]
         },
         {
           title: "Resume Analyser",
@@ -42,7 +46,11 @@ export const portfolio = {
           category: "AI & Systems",
           description: "FastAPI service that extracts PDF resume structure with PyPDF and scores role alignment against job specs using Llama-3.3 and LangChain.",
           stack: ["FastAPI", "Groq Llama-3.3", "LangChain", "PyPDF"],
-          repoUrl: "https://github.com/mohithvulisi/resume-analyzer"
+          repoUrl: "https://github.com/mohithvulisi/resume-analyzer",
+          images: [
+            "/assets/projects/resume-results.webp",
+            "/assets/projects/resume-upload.webp"
+          ]
         },
         {
           title: "Room Sync App",
@@ -51,7 +59,11 @@ export const portfolio = {
           category: "Systems & Realtime",
           description: "Cross-device synchronized audio rooms over WebRTC data channels with peer chunk streaming and sub-100ms clock drift correction.",
           stack: ["WebRTC", "Node.js", "Capacitor", "P2P Audio"],
-          repoUrl: "https://github.com/mohithvulisi/room-sync-app"
+          repoUrl: "https://github.com/mohithvulisi/room-sync-app",
+          images: [
+            "/assets/projects/roomsync-player.webp",
+            "/assets/projects/roomsync-landing.webp"
+          ]
         },
         {
           title: "Treeman",
@@ -75,7 +87,10 @@ export const portfolio = {
           category: "Data & ML",
           description: "Exploratory analytics app slicing California STAR98 metrics—pupil-teacher ratios, funding variance, and cohort outcomes—across 300+ districts.",
           stack: ["Python", "Pandas", "Plotly", "Streamlit"],
-          repoUrl: "https://github.com/mohithvulisi/star98-student-performance-dashboard"
+          repoUrl: "https://github.com/mohithvulisi/star98-student-performance-dashboard",
+          images: [
+            "/assets/projects/star98-dashboard.webp"
+          ]
         },
         {
           title: "Placement Analysis Dashboard",
@@ -84,7 +99,11 @@ export const portfolio = {
           category: "Data & ML",
           description: "Recruitment telemetry workbench on SQLite and Streamlit with an interactive SQL query lab for branch trends and offer distributions.",
           stack: ["Python", "SQL", "Streamlit", "SQLite", "Plotly"],
-          repoUrl: "https://github.com/mohithvulisi/placement-analytics-dashboard"
+          repoUrl: "https://github.com/mohithvulisi/placement-analytics-dashboard",
+          images: [
+            "/assets/projects/placement-overview.webp",
+            "/assets/projects/placement-sql-lab.webp"
+          ]
         },
         {
           title: "Score Predictor",
@@ -94,7 +113,11 @@ export const portfolio = {
           description: "Live Scikit-Learn multivariate regression app estimating exam outcomes from study hours and attendance logs.",
           stack: ["Scikit-Learn", "Streamlit", "Pandas", "NumPy"],
           repoUrl: "https://github.com/mohithvulisi/student-score-predictor",
-          liveUrl: "https://student-score-predictor-spys6shfzupqxkqducitzs.streamlit.app/"
+          liveUrl: "https://student-score-predictor-spys6shfzupqxkqducitzs.streamlit.app/",
+          images: [
+            "/assets/projects/predictor-train.webp",
+            "/assets/projects/predictor-features.webp"
+          ]
         },
         {
           title: "Zoet-Plus",
@@ -103,7 +126,11 @@ export const portfolio = {
           category: "Systems & Realtime",
           description: "Virtual study rooms pairing Streamlit WebRTC video streams, PostgreSQL persistence, and OpenCV gaze-focus tracking.",
           stack: ["Streamlit", "WebRTC", "PostgreSQL", "SQLAlchemy", "OpenCV"],
-          repoUrl: "https://github.com/mohithvulisi/zoet-plus"
+          repoUrl: "https://github.com/mohithvulisi/zoet-plus",
+          images: [
+            "/assets/projects/zoet-room.webp",
+            "/assets/projects/zoet-landing.webp"
+          ]
         },
         {
           title: "IoT Tracker",
@@ -112,7 +139,11 @@ export const portfolio = {
           category: "Interfaces",
           description: "Interactive mechanical teardown of a location tracker built on HTML5 Canvas image sequences driven by scroll position.",
           stack: ["JavaScript", "HTML5 Canvas", "CSS3", "Scroll FX"],
-          repoUrl: "https://github.com/mohithvulisi/lot-tracker"
+          repoUrl: "https://github.com/mohithvulisi/lot-tracker",
+          images: [
+            "/assets/projects/lot-teardown.webp",
+            "/assets/projects/lot-hero.webp"
+          ]
         },
         {
           title: "Chimtu",
