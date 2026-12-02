@@ -121,7 +121,11 @@ export const portfolio = {
           category: "Interfaces",
           description: "Always-on-top 3D voxel desktop pet built with Electron and Three.js that obeys gravity, climbs windows, and cycles gym animations locally.",
           stack: ["Electron", "Three.js", "WebGL", "Node.js"],
-          repoUrl: "https://github.com/mohithvulisi/chimtu"
+          repoUrl: "https://github.com/mohithvulisi/chimtu",
+          images: [
+            "/assets/projects/chimtu-desktop-menu.webp",
+            "/assets/projects/chimtu-states.webp"
+          ]
         }
       ]
     }
