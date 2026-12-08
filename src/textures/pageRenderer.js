@@ -1074,6 +1074,9 @@ const DRAW = {
     const textX = flip ? r.x + 22 * u : r.x + sealW + 22 * u;
     const textW = r.w - sealW - 44 * u;
     monoTag(g, `CERT.${String(data.index + 1).padStart(2, "0")}`, textX, r.y + 18 * u, 14.5 * u, { bg: PAPER, fg: SHU, border: SHU });
+    if (data.certificateUrl) {
+      monoTag(g, "VERIFY ↗", textX + textW, r.y + 18 * u, 13.5 * u, { bg: SHU, fg: PAPER, align: "right" });
+    }
     const nameFit = fitWrapped(ctx, data.name, textW, r.h * 0.44, 34 * u, "display", "700", 2);
     ctx.save();
     ctx.fillStyle = INK;
@@ -1084,9 +1087,10 @@ const DRAW = {
       y += nameFit.size * 1.06;
     });
     if (data.issuer) {
-      ctx.font = font(19.5 * u, "ui", "600");
+      ctx.font = font(18.5 * u, "ui", "600");
       ctx.fillStyle = "#2b241f";
-      ctx.fillText(`Issued by ${data.issuer}`, textX, r.y + r.h - 22 * u);
+      const meta = data.issued ? `Issued by ${data.issuer} · ${data.issued}` : `Issued by ${data.issuer}`;
+      ctx.fillText(meta, textX, r.y + r.h - 22 * u);
     }
     ctx.restore();
   },

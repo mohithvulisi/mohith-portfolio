@@ -169,6 +169,20 @@ export const portfolio = {
     { name: "Hack2Hire, Malla Reddy", note: "IoT Tracker" }
   ],
   certificates: [
+    {
+      name: "Claude 101",
+      issuer: "Claude Academy",
+      issued: "Nov 22, 2026",
+      certificateUrl: "https://academy.claude.com/verify/984c9c9e13bbd29798292dbbe358d4bf",
+      image: "/assets/certificates/claude-101.webp"
+    },
+    {
+      name: "Claude Code 101",
+      issuer: "Claude Academy",
+      issued: "Nov 22, 2026",
+      certificateUrl: "https://academy.claude.com/verify/e12e4ecc3ae8d1cb77adf018148a7cd8",
+      image: "/assets/certificates/claude-code-101.webp"
+    },
     { name: "C Essentials", issuer: "Cisco Networking Academy" },
     { name: "Python Essentials", issuer: "Cisco Networking Academy" },
     { name: "Autodesk Design Completion", issuer: "Autodesk" }

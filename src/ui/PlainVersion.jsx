@@ -167,7 +167,7 @@ export function PlainVersion({ canReturn = true }) {
               {p.certificates.map((c, i) => (
                 <li key={c.name}>
                   <span className="plain__ledger-idx">{String(i + 1).padStart(2, "0")}</span>
-                  <div>
+                  <div className="plain__ledger-body">
                     <strong>
                       {c.certificateUrl ? (
                         <a href={c.certificateUrl} {...external}>
@@ -177,8 +177,24 @@ export function PlainVersion({ canReturn = true }) {
                         c.name
                       )}
                     </strong>
-                    {c.issuer && <p>{c.issuer}</p>}
+                    {c.issuer && (
+                      <p>
+                        {c.issuer}
+                        {c.issued ? ` · ${c.issued}` : ""}
+                      </p>
+                    )}
                   </div>
+                  {c.image && (
+                    c.certificateUrl ? (
+                      <a className="plain__cert-thumb" href={c.certificateUrl} {...external} aria-label={`Verify ${c.name} badge`}>
+                        <img src={c.image} alt={`${c.name} badge from ${c.issuer}`} loading="lazy" />
+                      </a>
+                    ) : (
+                      <span className="plain__cert-thumb">
+                        <img src={c.image} alt={`${c.name} badge from ${c.issuer}`} loading="lazy" />
+                      </span>
+                    )
+                  )}
                 </li>
               ))}
             </ul>
