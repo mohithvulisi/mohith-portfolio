@@ -465,13 +465,12 @@ const pageNumber = (g) => {
   ctx.fillStyle = "#3a322b";
   ctx.textBaseline = "middle";
   const y = H - 28 * u;
-  const num = String(page.number).padStart(2, "0");
-  if (page.side === "right") {
+    if (page.side === "right") {
     ctx.textAlign = "right";
-    ctx.fillText(`VOL.01  //  P.${num}`, W - 40 * u, y);
+    ctx.fillText(page.number, W - 40 * u, y);
   } else {
     ctx.textAlign = "left";
-    ctx.fillText(`P.${num}  //  ARCHIVAL`, 40 * u, y);
+    ctx.fillText(page.number, 40 * u, y);
   }
   ctx.restore();
 };
@@ -777,12 +776,6 @@ const drawProjectFigure = (g, fig, figureKey, inverted) => {
     }
   }
 
-  // Plate legend caption at bottom of schematic
-  ctx.font = font(14.5 * u, "mono", "600");
-  ctx.fillStyle = inverted ? "rgba(242,237,226,0.82)" : "rgba(20,17,15,0.78)";
-  ctx.textAlign = "left";
-  ctx.textBaseline = "bottom";
-  ctx.fillText(`FIG.${String(g._figNo ?? 1).padStart(2, "0")}`, fig.x + 8 * u, fig.y + fig.h - 6 * u);
   ctx.restore();
 };
 
@@ -807,7 +800,7 @@ const DRAW = {
   header(g, { data }, r) {
     const { ctx, u } = g;
     const tagSize = data.compact ? 14.5 * u : 16 * u;
-    const tagBox = monoTag(g, data.label.toUpperCase(), r.x, r.y, tagSize);
+    const tagBox = monoTag(g, data.label, r.x, r.y, tagSize);
     const jpSize = data.compact ? 22 * u : 28 * u;
     const jpCol = data.jp ? jpSize * 1.5 : 0;
     if (data.compact) {
@@ -855,7 +848,7 @@ const DRAW = {
     const kx = r.x + r.w - kanjiSize * 0.6;
     gradientTone(g, { x: r.x + r.w - kanjiSize * 1.32, y: r.y - 6 * u, w: kanjiSize * 1.38, h: r.h + 4 * u }, 8, (nx, ny) => 0.05 + ny * 0.38);
     verticalText(g, data.jp, kx, r.y + 4 * u, kanjiSize * 0.74, { outline: 9 * u });
-    monoTag(g, data.label.toUpperCase(), r.x, r.y, 16 * u);
+    monoTag(g, data.label, r.x, r.y, 16 * u);
     const size = fitSize(ctx, data.title, r.w - kanjiSize * 1.45, 68 * u, "display", "800");
     ctx.font = font(size, "display", "800");
     ctx.fillStyle = INK;
@@ -863,14 +856,14 @@ const DRAW = {
     brushStroke(g, r.x - 2 * u, r.y + 52 * u + size, r.x + r.w - kanjiSize * 1.4, r.y + 49 * u + size, 6.5 * u);
     ctx.font = font(21 * u, "ui", "600");
     ctx.fillStyle = "#2b241f";
-    ctx.fillText("Select any chapter to flip directly there.", r.x, r.y + 88 * u + size);
+    ctx.fillText("Select a chapter to jump to it", r.x, r.y + 88 * u + size);
   },
 
   tocEntry(g, { data }, r) {
     const { ctx, u } = g;
     const mid = r.y + r.h / 2;
     const numberSize = Math.min(26 * u, r.h * 0.45);
-    const folio = String(data.pageNumber).padStart(2, "0");
+    const folio = String(data.pageNumber);
     ctx.save();
     ctx.textBaseline = "middle";
     ctx.font = font(numberSize, "mono", "600");
@@ -883,7 +876,7 @@ const DRAW = {
     const labelSize = Math.min(16 * u, r.h * 0.25);
     ctx.font = font(labelSize, "mono", "600");
     ctx.fillStyle = "#3e3730";
-    const labelText = data.label ? `${data.label.toUpperCase()}  ·  ${data.jp}` : data.jp;
+    const labelText = data.label ? `${data.label}  ·  ${data.jp}` : data.jp;
     ctx.fillText(labelText, r.x, r.y + labelSize * 0.9);
 
     const titleSize = fitSize(ctx, data.title, r.w - numberW - 76 * u, Math.min(31 * u, r.h * 0.46), "display", "700");
@@ -930,7 +923,7 @@ const DRAW = {
     ctx.fillStyle = INK;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText("◀  READS RIGHT TO LEFT  ·  右から左へ", cx, cy + 1 * u);
+    ctx.fillText("◀  Reads right to left  ·  右から左へ", cx, cy + 1 * u);
     ctx.restore();
   },
 
@@ -953,9 +946,6 @@ const DRAW = {
     }
     inkRect(g, r.x, r.y, r.w, r.h, 3.2);
 
-    if (data.plateNo) {
-      monoTag(g, data.plateNo, r.x + 12 * u, r.y + r.h - 34 * u, 14.5 * u, { bg: PAPER, fg: INK, border: INK });
-    }
 
     // Editorial architectural callout box (replaces Comic Neue balloon)
     if (data.callout) {
@@ -1018,7 +1008,7 @@ const DRAW = {
     const metaY = boxY + 28 * u + roleLines.length * 27 * u + 10 * u;
     monoTag(g, data.college, r.x, metaY, 15.5 * u, { bg: INK, fg: PAPER });
     if (data.location) {
-      monoTag(g, data.location.toUpperCase(), r.x + r.w, metaY, 15.5 * u, { bg: PAPER, fg: INK, border: INK, align: "right" });
+      monoTag(g, data.location, r.x + r.w, metaY, 15.5 * u, { bg: PAPER, fg: INK, border: INK, align: "right" });
     }
     ctx.restore();
   },
@@ -1073,9 +1063,9 @@ const DRAW = {
 
     const textX = flip ? r.x + 22 * u : r.x + sealW + 22 * u;
     const textW = r.w - sealW - 44 * u;
-    monoTag(g, `CERT.${String(data.index + 1).padStart(2, "0")}`, textX, r.y + 18 * u, 14.5 * u, { bg: PAPER, fg: SHU, border: SHU });
+    monoTag(g, `No. ${data.index + 1}`, textX, r.y + 18 * u, 14.5 * u, { bg: PAPER, fg: SHU, border: SHU });
     if (data.certificateUrl) {
-      monoTag(g, "VERIFY ↗", textX + textW, r.y + 18 * u, 13.5 * u, { bg: SHU, fg: PAPER, align: "right" });
+      monoTag(g, "Verify ↗", textX + textW, r.y + 18 * u, 13.5 * u, { bg: SHU, fg: PAPER, align: "right" });
     }
     const nameFit = fitWrapped(ctx, data.name, textW, r.h * 0.44, 34 * u, "display", "700", 2);
     ctx.save();
@@ -1101,9 +1091,9 @@ const DRAW = {
       gradientTone(g, { x: r.x + r.w * 0.8, y: r.y, w: r.w * 0.2, h: r.h }, 8, (nx) => nx * 0.24);
     });
     inkRect(g, r.x, r.y, r.w, r.h, 2.6);
-    const idxTag = `LOG.${String(data.index + 1).padStart(2, "0")}`;
+    const idxTag = `No. ${data.index + 1}`;
     const tagBox = monoTag(g, idxTag, r.x + 14 * u, r.y + 14 * u, 14.5 * u, { bg: INK, fg: PAPER });
-    const nameFit = fitWrapped(ctx, data.name, r.w * 0.74 - tagBox.w, r.h * 0.56, 28 * u, "display", "700", 2);
+    const nameFit = fitWrapped(ctx, data.name, r.w * 0.74 - tagBox.w, Math.min(r.h * 0.56, r.h - 50 * u), 28 * u, "display", "700", 2);
     ctx.save();
     ctx.fillStyle = INK;
     ctx.font = font(nameFit.size, "display", "700");
@@ -1129,7 +1119,7 @@ const DRAW = {
       gradientTone(g, r, 8, (nx, ny) => 0.48 - ny * 0.44 + (1 - nx) * 0.08);
     });
     inkRect(g, r.x, r.y, r.w, r.h, 3.4);
-    monoTag(g, data.label.toUpperCase(), r.x + 18 * u, r.y + 18 * u, 16 * u, { bg: INK, fg: PAPER });
+    monoTag(g, data.label, r.x + 18 * u, r.y + 18 * u, 16 * u, { bg: INK, fg: PAPER });
 
     // Kanji chapter cartouche on top right
     const kanjiSize = 46 * u;
@@ -1157,7 +1147,7 @@ const DRAW = {
       ctx.fillStyle = INK;
       ctx.fillText(data.arcTitle, r.x + 26 * u, ay);
     }
-    const countText = `${String(data.count).padStart(2, "0")} ${data.count === 1 ? "PROJECT" : "PROJECTS"}`;
+    const countText = `${data.count} ${data.count === 1 ? "project" : "projects"}`;
     monoTag(g, countText, r.x + r.w - 18 * u, r.y + r.h - 42 * u, 14.5 * u, { bg: PAPER, fg: INK, border: INK, align: "right" });
     if (data.jp) monoTag(g, data.jp, r.x + 20 * u, r.y + r.h - 42 * u, 14.5 * u, { bg: SHU, fg: PAPER });
     ctx.restore();
@@ -1170,7 +1160,6 @@ const DRAW = {
     const bg = inverted ? INK : PAPER;
     const fg = inverted ? PAPER : INK;
     const subFg = inverted ? "rgba(242,237,226,0.9)" : "#241e19";
-    g._figNo = data.number;
 
     panelClip(g, r, () => {
       ctx.fillStyle = bg;
@@ -1190,7 +1179,7 @@ const DRAW = {
     const lx = r.x + pad;
 
     // 1. Top metadata row: [NO.01] + crisp editorial note badge
-    const idxStr = `NO.${String(data.number).padStart(2, "0")}`;
+    const idxStr = `No. ${data.number}`;
     const idxTag = monoTag(g, idxStr, lx, r.y + pad, 14 * u, { bg: inverted ? SHU : INK, fg: PAPER });
     if (data.note) {
       ctx.save();
@@ -1263,7 +1252,7 @@ const DRAW = {
     drawProjectFigure(g, figRect, data.figure, inverted);
 
     // Inspect dossier tag at bottom-right
-    monoTag(g, "OPEN +", r.x + r.w - pad, r.y + r.h - pad - 22 * u, 13.5 * u, {
+    monoTag(g, "Open", r.x + r.w - pad, r.y + r.h - pad - 22 * u, 13.5 * u, {
       bg: inverted ? PAPER : INK,
       fg: inverted ? INK : PAPER,
       align: "right",
@@ -1289,7 +1278,7 @@ const DRAW = {
     inkRect(g, r.x, r.y, r.w, r.h, 3.4);
 
     const pad = 28 * u;
-    monoTag(g, data.arc?.label ?? "NEXT VOLUME", r.x + pad, r.y + pad, 16 * u, { bg: SHU, fg: PAPER });
+    monoTag(g, data.arc?.label ?? "Next volume", r.x + pad, r.y + pad, 16 * u, { bg: SHU, fg: PAPER });
 
     // Vertical Japanese "続く" seal box
     const ts = 66 * u;
@@ -1321,13 +1310,13 @@ const DRAW = {
       ctx.stroke();
       ctx.font = font(15.5 * u, "mono", "600");
       ctx.fillStyle = "#d4ae58";
-      ctx.fillText(`[0${i + 1}]`, r.x + pad, ny);
+      ctx.fillText(i + 1, r.x + pad, ny);
       ctx.font = font(20 * u, "ui", "600");
       ctx.fillStyle = PAPER;
-      ctx.fillText(n, r.x + pad + 58 * u, ny);
+      ctx.fillText(n, r.x + pad + 32 * u, ny);
     });
 
-    monoTag(g, `${data.jp} // IN PROGRESS`, r.x + pad, r.y + r.h - pad - 28 * u, 15 * u, { bg: PAPER, fg: INK });
+    monoTag(g, `${data.jp} · In progress`, r.x + pad, r.y + r.h - pad - 28 * u, 15 * u, { bg: PAPER, fg: INK });
     ctx.restore();
   },
 
@@ -1369,7 +1358,7 @@ const DRAW = {
     ctx.textAlign = "left";
     ctx.font = font(15 * u, "mono", "600");
     ctx.textBaseline = "alphabetic";
-    ctx.fillText(data.label.toUpperCase(), tx, r.y + r.h * 0.36);
+    ctx.fillText(data.label, tx, r.y + r.h * 0.36);
 
     ctx.fillStyle = INK;
     const valueSize = fitSize(ctx, data.value, r.x + r.w - tx - 48 * u, 22.5 * u, "ui", "700");
@@ -1419,7 +1408,7 @@ const DRAW = {
 
     ctx.font = font(15 * u, "mono", "600");
     ctx.fillStyle = "#3a322b";
-    ctx.fillText(`COLOPHON  //  ${(data.name ?? "").toUpperCase()}  //  VOL. 01`, cx, r.y + r.h - 3 * u);
+    ctx.fillText(`${data.name ?? ""}  ·  Vol. 1`, cx, r.y + r.h - 3 * u);
     ctx.restore();
 
     brushStroke(g, r.x + r.w * 0.06, cy, cx - cr - 18 * u, cy - 2 * u, 5 * u);

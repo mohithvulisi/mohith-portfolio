@@ -15,13 +15,8 @@ const useKeyboard = () => {
   useEffect(() => {
     const onKey = (e) => {
       const st = useStore.getState();
-      if (st.plain) return;
-      if (e.key === "Escape") {
-        if (st.detail) return useStore.setState({ detail: null });
-        if (st.help) return useStore.setState({ help: false });
-        return director.escape();
-      }
-      if (st.detail || st.help) return;
+      if (st.plain || st.detail || st.help) return; // an open <dialog> handles its own keys
+      if (e.key === "Escape") return director.escape();
       const onButton = e.target instanceof HTMLElement && e.target.closest("button, a, input");
       if (e.key === "ArrowLeft") {
         e.preventDefault();

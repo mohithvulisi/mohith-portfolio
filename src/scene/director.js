@@ -186,7 +186,7 @@ const waterfall = (tl, at, fromSpread, toSpread, { total = 0.85, perLeaf = 0.5 }
   indices.forEach((j, k) => {
     const leaf = motion.leaves[j];
     const offset = reduced() ? 0 : (total * Math.log(k + 1)) / Math.log(n + 1);
-    tl.to(leaf, { progress: forward ? 1 : 0, duration: dur(perLeaf), ease: ease("power2.inOut"), onUpdate: bendFor(leaf) }, at + offset);
+    tl.to(leaf, { progress: forward ? 1 : 0, duration: dur(perLeaf), ease: ease("power2.inOut"), overwrite: true, onUpdate: bendFor(leaf) }, at + offset);
     tl.call(() => sfx.pageTurn(0.85, 0, forward ? 1 : -1), null, at + offset);
   });
   return (reduced() ? 0 : total * Math.log(n) / Math.log(n + 1)) + dur(perLeaf);
@@ -305,6 +305,7 @@ const shutToInspect = () => {
   if (!store().dispatch("ESCAPE")) return;
   const tl = gsap.timeline();
   const waterfallTime = waterfall(tl, 0, spread, 1, { total: 0.6, perLeaf: 0.45 });
+  textures?.prepareSketches(Array.from({ length: 2 * spread }, (_, i) => i));
   textures?.setWindow(1);
   const at = waterfallTime + (waterfallTime ? 0.05 : 0);
   tl.call(() => sfx.coverClose(), null, at + 0.25);
@@ -501,10 +502,7 @@ const jump = (target) => {
     tl.to(motion.camera, { zoomOut: 0, duration: time * 0.55, ease: "power2.inOut" }, time * 0.45);
   }
   if (singlePage) moveTo(tl, 0, { camera: "reading", duration: time });
-  runBusy(tl, () => {
-    textures?.releaseSketches();
-    store().dispatch("JUMP_DONE");
-  });
+  runBusy(tl, () => store().dispatch("JUMP_DONE"));
 };
 
 // ── dragging a leaf by its free edge ────────────────────────────────────────

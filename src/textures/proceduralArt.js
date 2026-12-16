@@ -280,7 +280,7 @@ export const renderCoverArt = (height = 1600) => {
       c.fillRect(W * 0.082, 34 * u, W * 0.836, 2.2 * u);
       c.font = font(17 * u, "mono", "600");
       c.textAlign = "left";
-      c.fillText("ARCHIVE EDITION // PRESS 001", W * 0.082, 58 * u);
+      c.fillText("Developer portfolio", W * 0.082, 58 * u);
       c.textAlign = "right";
       c.fillText("第一巻", W * 0.918, 58 * u);
       c.fillRect(W * 0.082, 70 * u, W * 0.836, 1.5 * u);
@@ -306,7 +306,7 @@ export const renderCoverArt = (height = 1600) => {
   ctx.font = font(22 * u, "ui", "600");
   ctx.fillStyle = "rgba(242, 237, 226, 0.92)";
   ctx.textAlign = "left";
-  ctx.fillText("A right-to-left engineering & design monograph", W * 0.084, titleY[1] + 29 * u);
+  ctx.fillText("Engineering and design projects, read right to left", W * 0.084, titleY[1] + 29 * u);
   ctx.restore();
 
   foil(
@@ -345,10 +345,8 @@ export const renderCoverArt = (height = 1600) => {
   ctx.save();
   ctx.font = font(16 * u, "mono", "500");
   ctx.fillStyle = "rgba(242, 237, 226, 0.85)";
-  ctx.textAlign = "left";
-  ctx.fillText("FIG. 00 // ARCHIVE MOTION REEL", win.x, midY);
   ctx.textAlign = "right";
-  ctx.fillText("MLRIT · HYDERABAD", win.x + win.w, midY);
+  ctx.fillText("MLRIT · Hyderabad", win.x + win.w, midY);
   ctx.restore();
 
   // Editorial corner plate breaking cleanly over the upper-right of the reel window
@@ -406,7 +404,7 @@ export const renderCoverArt = (height = 1600) => {
   // Bottom obi colophon bar
   ctx.font = font(15 * u, "mono", "600");
   ctx.fillStyle = INK;
-  ctx.fillText("◀ READS RIGHT TO LEFT · 右から左へ", W * 0.082, obiTop + obiHeight - 13 * u);
+  ctx.fillText("◀ Reads right to left · 右から左へ", W * 0.082, obiTop + obiHeight - 13 * u);
   ctx.textAlign = "right";
   ctx.fillText(`${portfolio.college.name} · ${portfolio.college.branch}`, W * 0.918, obiTop + obiHeight - 13 * u);
 
@@ -584,7 +582,7 @@ export const renderBackCoverArt = (height = 1600) => {
 
   // Title line, author & technical colophon
   const titleY = plate.y + plate.h + 72 * u;
-  const title = "DEVELOPER CHRONICLES // VOL. 01";
+  const title = "Developer Chronicles · Vol. 1";
   const titleSize = fitSize(ctx, title, W * 0.84, 24 * u, "mono", "600");
   foil(
     L,
@@ -604,7 +602,7 @@ export const renderBackCoverArt = (height = 1600) => {
   ctx.fillText(portfolio.name, W / 2, titleY + 54 * u);
   ctx.font = font(17 * u, "mono", "500");
   ctx.fillStyle = "rgba(239, 230, 211, 0.92)";
-  ctx.fillText("DATA ANALYTICS · AGENTIC AI · WEBGL SYSTEMS", W / 2, titleY + 88 * u);
+  ctx.fillText("Data analytics · Agentic AI · WebGL", W / 2, titleY + 88 * u);
   ctx.restore();
 
   // Four vermilion Hankō seals with authentic paper wear
@@ -640,7 +638,7 @@ export const renderBackCoverArt = (height = 1600) => {
     ctx.font = font(18.5 * u, "mono", "600");
     ctx.fillStyle = OBI_PAPER;
     ctx.textAlign = "center";
-    ctx.fillText(seal.label.toUpperCase(), x + sealSize / 2, sealY + sealSize + 30 * u);
+    ctx.fillText(seal.label, x + sealSize / 2, sealY + sealSize + 30 * u);
     ctx.restore();
     varnish(L, (c) => c.fillRect(x, sealY, sealSize, sealSize));
     return { ...seal, rect: [x / W, sealY / H, sealSize / W, (sealSize + 44 * u) / H] };

@@ -1,9 +1,10 @@
 // Capability probes and the initial quality tier. Everything here is read once.
 
+// three.js needs WebGL 2
 export const hasWebGL = () => {
   try {
     const canvas = document.createElement("canvas");
-    return Boolean(canvas.getContext("webgl2") || canvas.getContext("webgl"));
+    return Boolean(canvas.getContext("webgl2"));
   } catch {
     return false;
   }

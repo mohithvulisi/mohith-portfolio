@@ -32,7 +32,7 @@ const Loader = () => {
     return () => clearTimeout(id);
   }, [ready]);
   if (gone) return null;
-  const pct = String(Math.min(100, Math.round(progress * 100))).padStart(2, "0");
+  const pct = Math.min(100, Math.round(progress * 100));
   return (
     <div className={`loader ${ready ? "loader--done" : ""}`} role="status" aria-live="polite">
       <div className="loader__marks" aria-hidden="true">
@@ -41,7 +41,7 @@ const Loader = () => {
         <span />
         <span />
       </div>
-      <p className="loader__eyebrow">DEVELOPER CHRONICLES // PRESS 001</p>
+      <p className="loader__eyebrow">Developer Chronicles</p>
       <svg viewBox="0 0 200 200" className="loader__enso" aria-hidden="true">
         <defs>
           <filter id="brush">
@@ -58,7 +58,7 @@ const Loader = () => {
           filter="url(#brush)"
         />
       </svg>
-      <p className="loader__label">SETTING TYPE &amp; INKING PLATES · {pct}%</p>
+      <p className="loader__label">Inking the pages, {pct}%</p>
       <span className="loader__bar" aria-hidden="true">
         <span style={{ transform: `scaleX(${Math.max(0.06, progress)})` }} />
       </span>
@@ -83,7 +83,7 @@ const HintToast = () => {
       <span className="shelf-cue__kanji" aria-hidden="true">
         壱
       </span>
-      <span className="shelf-cue__text">Select the emerald volume on the middle shelf · [ Enter ]</span>
+      <span className="shelf-cue__text">Pick the green book on the middle shelf, or press Enter</span>
       <button type="button" className="shelf-cue__dismiss" onClick={() => useStore.getState().markHintSeen()} aria-label="Dismiss hint">
         <Icon name="close" />
       </button>
@@ -108,42 +108,42 @@ const StatusToast = () => {
 
 const HelpModal = () => {
   const open = useStore((s) => s.help);
-  const closeRef = useRef();
+  const dialog = useRef();
   useEffect(() => {
-    if (open) closeRef.current?.focus();
+    if (open && !dialog.current.open) dialog.current.showModal();
   }, [open]);
   if (!open) return null;
-  const close = () => useStore.setState({ help: false });
+  const close = () => dialog.current.close(); // closing before unmount hands focus back
   return (
-    <div className="modal" role="dialog" aria-modal="true" aria-labelledby="help-title" onClick={close}>
+    <dialog ref={dialog} className="modal" aria-labelledby="help-title" onClick={close} onClose={() => useStore.setState({ help: false })}>
       <div className="modal__panel" onClick={(e) => e.stopPropagation()}>
-        <button ref={closeRef} type="button" className="modal__close" onClick={close} aria-label="Close help">
+        <button type="button" className="modal__close" onClick={close} aria-label="Close help">
           <Icon name="close" />
         </button>
         <p className="modal__kanji" aria-hidden="true">
-          右から左へ · READING GUIDE
+          右から左へ
         </p>
         <h2 id="help-title" className="modal__title">
-          This volume reads right to left
+          This book reads right to left
         </h2>
-        <p className="modal__lead">Bound in traditional Japanese tankōbon order: begin with the right-hand page, then cross the gutter to the left.</p>
+        <p className="modal__lead">It follows Japanese manga order: start with the right-hand page, then read the left.</p>
         <dl className="help-list">
           <dt>Turn forward</dt>
           <dd>Click the left page, drag its outer edge right, swipe right, or press ←</dd>
           <dt>Turn back</dt>
           <dd>Click the right page, swipe left, or press →</dd>
-          <dt>Jump chapter</dt>
-          <dd>Select any row in the Contents or scrub the fore-edge strip below</dd>
+          <dt>Jump to a chapter</dt>
+          <dd>Pick a row in the Contents, or drag the strip below the book</dd>
           <dt>Step back</dt>
-          <dd>Esc closes the volume, then returns it to the shelf</dd>
+          <dd>Esc closes the book, then puts it back on the shelf</dd>
           <dt>Keyboard</dt>
-          <dd>Tab cycles through every interactive project card and seal</dd>
+          <dd>Tab moves through the projects and links on the page</dd>
         </dl>
         <button type="button" className="text-link" onClick={() => useStore.setState({ help: false, plain: true })}>
-          Switch to the Editorial Index view instead →
+          Open the Index view instead →
         </button>
       </div>
-    </div>
+    </dialog>
   );
 };
 
@@ -151,13 +151,16 @@ const ALL_PROJECTS = portfolio.years.flatMap((year) => year.projects.map((item) 
 
 const DetailModal = () => {
   const detail = useStore((s) => s.detail);
+  const dialog = useRef();
   const closeRef = useRef();
   useEffect(() => {
-    if (detail) closeRef.current?.focus();
+    if (!detail) return;
+    if (!dialog.current.open) dialog.current.showModal();
+    closeRef.current.focus();
   }, [detail]);
   if (!detail) return null;
   const { item, year } = detail;
-  const close = () => useStore.setState({ detail: null });
+  const close = () => dialog.current.close();
   const repo = item.repoUrl ?? portfolio.links.github;
   const index = ALL_PROJECTS.findIndex((p) => p.item === item);
   const go = (offset) => {
@@ -165,7 +168,7 @@ const DetailModal = () => {
     if (target) useStore.setState({ detail: target });
   };
   return (
-    <div className="modal" role="dialog" aria-modal="true" aria-labelledby="detail-title" onClick={close}>
+    <dialog ref={dialog} className="modal" aria-labelledby="detail-title" onClick={close} onClose={() => useStore.setState({ detail: null })}>
       <article
         key={item.title}
         className="modal__panel modal__panel--manga detail"
@@ -177,10 +180,10 @@ const DetailModal = () => {
       >
         <div className="detail__topbar">
           <span className="detail__meta">
-            DOSSIER {String(index + 1).padStart(2, "0")} / {String(ALL_PROJECTS.length).padStart(2, "0")} · {year.toUpperCase()}
+            {year}
           </span>
           <button ref={closeRef} type="button" className="detail__close" onClick={close} aria-label="Close project">
-            <span>ESC</span>
+            <kbd>Esc</kbd>
             <Icon name="close" />
           </button>
         </div>
@@ -194,7 +197,7 @@ const DetailModal = () => {
 
         {item.stack?.length > 0 && (
           <div className="detail__section">
-            <span className="detail__section-label">ARCHITECTURE &amp; STACK</span>
+            <span className="detail__section-label">Built with</span>
             <ul className="detail__stack" aria-label="Stack">
               {item.stack.map((s) => (
                 <li key={s}>{s}</li>
@@ -214,11 +217,11 @@ const DetailModal = () => {
         <div className="detail__links">
           <a className="seal-link" href={repo} target="_blank" rel="noopener noreferrer">
             <span aria-hidden="true">開拓</span>
-            {item.repoUrl ? "Open Repository" : "Open GitHub"}
+            {item.repoUrl ? "Open repository" : "Open GitHub"}
           </a>
           {item.liveUrl && (
             <a className="seal-link seal-link--ghost" href={item.liveUrl} target="_blank" rel="noopener noreferrer">
-              Open Live Project ↗
+              Open live project ↗
             </a>
           )}
         </div>
@@ -229,7 +232,7 @@ const DetailModal = () => {
               ← Next project
             </button>
             <span className="detail__count">
-              {String(index + 1).padStart(2, "0")} / {String(ALL_PROJECTS.length).padStart(2, "0")}
+              {index + 1} of {ALL_PROJECTS.length}
             </span>
             <button type="button" className="detail__nav-btn" onClick={() => go(-1)} disabled={index <= 0}>
               Previous project →
@@ -237,7 +240,7 @@ const DetailModal = () => {
           </nav>
         )}
       </article>
-    </div>
+    </dialog>
   );
 };
 
@@ -351,7 +354,7 @@ const ForeEdge = () => {
       <p className="foredge__caption" aria-hidden="true">
         <span className="foredge__chapter">{chapter.title}</span>
         <span className="foredge__pages">
-          PP. {String(s.right + 1).padStart(2, "0")}–{String(s.left + 1).padStart(2, "0")} / {String(book.pageCount).padStart(2, "0")}
+          Pages {s.right + 1}–{s.left + 1} of {book.pageCount}
         </span>
       </p>
     </div>
@@ -395,10 +398,10 @@ const StagePrompts = () => {
           <span className="cta__kanji" aria-hidden="true">
             開く
           </span>
-          <span>Open the volume</span>
+          <span>Open the book</span>
         </button>
         <button type="button" className="text-link" onClick={director.escape}>
-          Put it back on shelf
+          Put it back on the shelf
         </button>
       </div>
     );
@@ -424,21 +427,6 @@ const StagePrompts = () => {
 const Chrome = () => {
   const muted = useStore((s) => s.muted);
   const toggleMute = useStore((s) => s.toggleMute);
-  const phase = useStore((s) => s.phase);
-  const spread = useStore((s) => s.spread);
-
-  const statusTag = {
-    SHELF_AMBIENT: "ARCHIVE SHELF",
-    BOOK_HOVER: "READY TO PULL",
-    CAMERA_DOLLY: "TRANSITION",
-    COVER_INSPECT: "COVER PLATE",
-    BOOK_OPEN: "OPENING",
-    READING: `SPREAD ${String(spread).padStart(2, "0")} / ${String(book.spreadCount).padStart(2, "0")}`,
-    DIRECT_JUMP: "FLIPPING",
-    BOOK_CLOSE: "BACK COLOPHON",
-    RETURN_TO_SHELF: "SHELVING"
-  }[phase];
-
   const fullscreen = () => {
     if (document.fullscreenElement) document.exitFullscreen?.();
     else document.documentElement.requestFullscreen?.().catch(() => {});
@@ -446,14 +434,13 @@ const Chrome = () => {
   return (
     <>
       <header className="brand">
-        <span className="brand__title">DEVELOPER CHRONICLES</span>
+        <span className="brand__title">Developer Chronicles</span>
         <span className="brand__sep" aria-hidden="true">/</span>
-        <span className="brand__vol">VOL. 01</span>
-        <span className="brand__state">{statusTag}</span>
+        <span className="brand__vol">Vol. 1</span>
       </header>
       <div className="controls">
         <button type="button" className="hud-btn hud-btn--index" onClick={() => useStore.setState({ plain: true })}>
-          INDEX VIEW
+          Index view
         </button>
         <button type="button" className="hud-btn" onClick={toggleMute} aria-label={muted ? "Turn sound on" : "Mute sound"} aria-pressed={muted}>
           <Icon name={muted ? "muted" : "sound"} />

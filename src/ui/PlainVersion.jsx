@@ -39,10 +39,10 @@ export function PlainVersion({ canReturn = true }) {
     <div className="plain">
       <div className="plain__topbar">
         <div className="plain__topbar-inner">
-          <span className="plain__kicker">DEVELOPER CHRONICLES // ARCHIVAL INDEX</span>
+          <span className="plain__kicker">Developer Chronicles</span>
           {canReturn && (
             <button type="button" className="plain__back" onClick={() => useStore.setState({ plain: false })}>
-              ← Return to 3D Volume
+              ← 3D book
             </button>
           )}
         </div>
@@ -62,7 +62,7 @@ export function PlainVersion({ canReturn = true }) {
             <div className="plain__meta-row">
               <span>{p.college.name} · {p.college.branch} · {p.college.year}</span>
               {p.location && <span>{p.location}</span>}
-              {p.extraRole && <span className="plain__badge">{p.extraRole}</span>}
+              {p.extraRole && <span>{p.extraRole}</span>}
             </div>
             <div className="plain__quicklinks">
               {links.slice(0, 4).map((l) => (
@@ -76,7 +76,6 @@ export function PlainVersion({ canReturn = true }) {
           {p.media?.photos?.portrait && (
             <figure className="plain__portrait">
               <img src={p.media.photos.portrait} alt={`${p.name} portrait`} />
-              <figcaption>PLATE 01 · AUTHOR EDITION</figcaption>
             </figure>
           )}
         </header>
@@ -84,8 +83,7 @@ export function PlainVersion({ canReturn = true }) {
         <section className="plain__section" aria-labelledby="plain-projects">
           <div className="plain__section-head">
             <div>
-              <span className="plain__eyebrow">CHAPTERS 02–03 // SHIPPED SYSTEMS</span>
-              <h2 id="plain-projects">Selected Works ({String(allProjects.length).padStart(2, "0")})</h2>
+              <h2 id="plain-projects">Selected works ({allProjects.length})</h2>
             </div>
             <a className="plain__all-repos" href={p.links.github} {...external}>
               github.com/mohithvulisi ↗
@@ -111,7 +109,7 @@ export function PlainVersion({ canReturn = true }) {
             {visibleProjects.map((project, idx) => (
               <article key={project.title} className="plain__card">
                 <div className="plain__card-top">
-                  <span className="plain__card-idx">{String(idx + 1).padStart(2, "0")}</span>
+                  <span className="plain__card-idx">{idx + 1}</span>
                   <span className="plain__card-year">{project.year}{project.category ? ` · ${project.category}` : ""}</span>
                 </div>
                 <h3 className="plain__card-title">
@@ -134,7 +132,7 @@ export function PlainVersion({ canReturn = true }) {
                   </a>
                   {project.liveUrl && (
                     <a href={project.liveUrl} {...external}>
-                      Live App ↗
+                      Live app ↗
                     </a>
                   )}
                 </div>
@@ -145,12 +143,11 @@ export function PlainVersion({ canReturn = true }) {
 
         <div className="plain__two-col">
           <section className="plain__section" aria-labelledby="plain-hackathons">
-            <span className="plain__eyebrow">CHAPTER 01 // SPRINTS</span>
-            <h2 id="plain-hackathons">Hackathons</h2>
+            <h2 id="plain-hackathons">Hackathons &amp; Events</h2>
             <ul className="plain__ledger">
               {p.hackathons.map((h, i) => (
                 <li key={h.name}>
-                  <span className="plain__ledger-idx">{String(i + 1).padStart(2, "0")}</span>
+                  <span className="plain__ledger-idx">{i + 1}</span>
                   <div>
                     <strong>{h.name}</strong>
                     {h.note && <p>{h.note}</p>}
@@ -161,12 +158,11 @@ export function PlainVersion({ canReturn = true }) {
           </section>
 
           <section className="plain__section" aria-labelledby="plain-certificates">
-            <span className="plain__eyebrow">CHAPTER 01 // CREDENTIALS</span>
             <h2 id="plain-certificates">Certificates</h2>
             <ul className="plain__ledger">
               {p.certificates.map((c, i) => (
                 <li key={c.name}>
-                  <span className="plain__ledger-idx">{String(i + 1).padStart(2, "0")}</span>
+                  <span className="plain__ledger-idx">{i + 1}</span>
                   <div className="plain__ledger-body">
                     <strong>
                       {c.certificateUrl ? (
@@ -202,8 +198,7 @@ export function PlainVersion({ canReturn = true }) {
         </div>
 
         <section className="plain__section plain__contact" aria-labelledby="plain-contact">
-          <span className="plain__eyebrow">CHAPTER 04 // DISPATCH</span>
-          <h2 id="plain-contact">Contact &amp; Profiles</h2>
+          <h2 id="plain-contact">Contact &amp; profiles</h2>
           <ul className="plain__links">
             {links.map((l) => (
               <li key={l.label}>
