@@ -3,12 +3,12 @@ import { useStore } from "../store/useStore";
 import { isCoarsePointer } from "../utils/device";
 
 const LABELS = {
-  book: "SELECT",
-  open: "OPEN",
-  next: "NEXT ◀",
-  prev: "▶ BACK",
-  close: "CLOSE",
-  grab: "DRAG"
+  book: "Select",
+  open: "Open",
+  next: "Next",
+  prev: "Back",
+  close: "Close",
+  grab: "Drag"
 };
 
 export function Cursor() {
@@ -31,7 +31,7 @@ export function Cursor() {
       x = e.clientX;
       y = e.clientY;
       if (dot.current) dot.current.style.transform = `translate3d(${x}px, ${y}px, 0)`;
-      const ui = Boolean(e.target.closest?.("button, a, [role='slider'], [role='dialog'], .plain"));
+      const ui = Boolean(e.target.closest?.("button, a, [role='slider'], dialog, .plain"));
       if (ui !== overUi) {
         overUi = ui;
         ring.current?.classList.toggle("cursor--ui", ui);
@@ -74,7 +74,7 @@ export function Cursor() {
           </svg>
         </span>
         {(mode === "next" || mode === "prev" || mode === "close") && <span className={`cursor__arrow cursor__arrow--${mode}`} />}
-        {text && <span className="cursor__label">[ {text} ]</span>}
+        {text && <span className="cursor__label">{text}</span>}
       </div>
       <div ref={dot} className="cursor cursor-dot" aria-hidden="true">
         <span className="cursor__dot" />

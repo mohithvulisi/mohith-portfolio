@@ -85,7 +85,7 @@ export const portfolio = {
           note: "STAR98 Dataset EDA",
           figure: "star98",
           category: "Data & ML",
-          description: "Exploratory analytics app slicing California STAR98 metrics—pupil-teacher ratios, funding variance, and cohort outcomes—across 300+ districts.",
+          description: "Streamlit app for exploring California STAR98 data: pupil-teacher ratios, funding variance, and cohort outcomes across 300+ districts.",
           stack: ["Python", "Pandas", "Plotly", "Streamlit"],
           repoUrl: "https://github.com/mohithvulisi/star98-student-performance-dashboard",
           images: [
@@ -97,7 +97,7 @@ export const portfolio = {
           note: "SQL Query Lab",
           figure: "placement",
           category: "Data & ML",
-          description: "Recruitment telemetry workbench on SQLite and Streamlit with an interactive SQL query lab for branch trends and offer distributions.",
+          description: "Placement data dashboard built with SQLite and Streamlit, with a SQL query page for exploring branch trends and offer distributions.",
           stack: ["Python", "SQL", "Streamlit", "SQLite", "Plotly"],
           repoUrl: "https://github.com/mohithvulisi/placement-analytics-dashboard",
           images: [
@@ -137,7 +137,7 @@ export const portfolio = {
           note: "Hardware Scroll Teardown",
           figure: "iot",
           category: "Interfaces",
-          description: "Interactive mechanical teardown of a location tracker built on HTML5 Canvas image sequences driven by scroll position.",
+          description: "A location tracker that comes apart as you scroll, drawn with HTML5 Canvas image sequences.",
           stack: ["JavaScript", "HTML5 Canvas", "CSS3", "Scroll FX"],
           repoUrl: "https://github.com/mohithvulisi/lot-tracker",
           images: [
@@ -162,6 +162,7 @@ export const portfolio = {
     }
   ],
   hackathons: [
+    { name: "Codex & Agent AI Meetup", note: "HITEC City · Codex, Entire & UiPath Agents" },
     { name: "Zignasa 2K25", note: "AI automation · Technical Innovation" },
     { name: "Ignitia Tech Fest", note: "Treeman · Featured Showcase" },
     { name: "KL University Hackathon", note: "24h Build Sprint" },

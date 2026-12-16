@@ -15,7 +15,6 @@ export const loadFonts = async () => {
     document.fonts.load('700 64px "Syne"', "DEVELOPER CHRONICLES ABCabc0123"),
     document.fonts.load('800 64px "Syne"', "DEVELOPER CHRONICLES ABCabc0123"),
     document.fonts.load('400 48px "Instrument Serif"', "What am I? Data Analyst"),
-    document.fonts.load('italic 400 48px "Instrument Serif"', "What am I? Data Analyst"),
     document.fonts.load('500 24px "IBM Plex Mono"', "VOL. 01 1234567890 FIG."),
     document.fonts.load('600 24px "IBM Plex Mono"', "VOL. 01 1234567890 FIG."),
     document.fonts.load('400 64px "Dela Gothic One"', JAPANESE_GLYPHS),
@@ -121,12 +120,13 @@ export class TextureManager {
     if (this.pumping) return;
     this.pumping = true;
     const step = () => {
-      if (!this.queue.length) {
-        this.pumping = false;
-        return;
-      }
       if (!this.canWork()) {
         setTimeout(step, 140);
+        return;
+      }
+      if (!this.queue.length) {
+        this.pumping = false;
+        this.releaseSketches(); // only now is every page in the window inked
         return;
       }
       this.renderNow(this.queue.shift());
@@ -137,7 +137,7 @@ export class TextureManager {
 
   prepareSketches(pageIndices) {
     pageIndices.forEach((pageIndex) => {
-      if (this.full.has(pageIndex) || this.sketches.has(pageIndex) || !this.book.pages[pageIndex]) return;
+      if (this.sketches.has(pageIndex) || !this.book.pages[pageIndex]) return;
       const texture = toTexture(renderSketchPage(this.book.pages[pageIndex], 384), this.renderer);
       this.renderer?.initTexture?.(texture);
       this.sketches.set(pageIndex, texture);

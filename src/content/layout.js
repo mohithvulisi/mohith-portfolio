@@ -26,7 +26,6 @@ const MARGIN = { top: 0.06, bottom: 0.072, outer: 0.072, inner: 0.095 };
 const GAP = 0.018;
 
 const chapterKanji = (n) => `第${CHAPTER_KANJI[n] ?? n}章`;
-const pad2 = (n) => String(n).padStart(2, "0");
 
 const contentBox = (side) => {
   const left = side === "right" ? MARGIN.inner : MARGIN.outer;
@@ -59,7 +58,7 @@ const prologuePage = (p) => ({
       {
         kind: "header",
         rect: [box.x, box.y, box.w, headerH],
-        data: { label: "Prologue // 序章", title: p.tagline, jp: "序章" }
+        data: { label: "Prologue", title: p.tagline, jp: "序章" }
       },
       {
         kind: "photoPanel",
@@ -68,8 +67,7 @@ const prologuePage = (p) => ({
           src: p.media?.photos?.prologue,
           focus: [0.54, 0.4],
           callout: { text: p.tagline, jp: "自問" },
-          sfx: "ゴゴゴ",
-          plateNo: "PLATE 01"
+          sfx: "ゴゴゴ"
         }
       },
       {
@@ -87,7 +85,7 @@ const prologuePage = (p) => ({
       blocks.push({
         kind: "badge",
         rect: [box.x, box.y + box.h - 0.088, box.w, 0.082],
-        data: { text: p.extraRole, colophon: "SCYTE DESIGN COLLECTIVE" }
+        data: { text: p.extraRole, colophon: "SCYTE Design Collective" }
       });
     }
     return blocks;
@@ -106,7 +104,7 @@ const certificatePages = (certs) =>
           kind: "header",
           rect: [box.x, box.y, box.w, headerH],
           data: {
-            label: pageInGroup === 0 ? "Chapter 01 // Credentials" : "Chapter 01 · cont.",
+            label: pageInGroup === 0 ? "Chapter 1" : "Chapter 1, continued",
             title: "Certificates",
             jp: "修了証",
             big: pageInGroup === 0
@@ -138,14 +136,14 @@ const hackathonPages = (hacks, photo) =>
         {
           kind: "header",
           rect: [box.x, box.y, box.w, headerH],
-          data: { label: pageInGroup === 0 ? "Chapter 01 // Sprints" : "Chapter 01 · cont.", title: "Hackathons", jp: "ハッカソン" }
+          data: { label: pageInGroup === 0 ? "Chapter 1" : "Chapter 1, continued", title: "Hackathons & Events", jp: "ハッカソン" }
         }
       ];
       if (showPhoto) {
         blocks.push({
           kind: "photoPanel",
           rect: [box.x, box.y + headerH + 0.016, box.w, photoH],
-          data: { src: photo, focus: [0.5, 0.42], tone: "hard", plateNo: "FIG. 02" }
+          data: { src: photo, focus: [0.5, 0.42], tone: "hard" }
         });
       }
       stackRects(box, top, Math.max(group.length, 4), 0.015)
@@ -156,7 +154,7 @@ const hackathonPages = (hacks, photo) =>
             rect,
             data: { ...group[i], index: pageInGroup * CAPACITY.hackathonsPerPage + i },
             action: { type: "hackathon", item: group[i] },
-            label: `Hackathon: ${group[i].name}${group[i].note ? `, ${group[i].note}` : ""}`
+            label: `Hackathon & Event: ${group[i].name}${group[i].note ? `, ${group[i].note}` : ""}`
           })
         );
       return blocks;
@@ -176,7 +174,7 @@ const yearPages = (year, yearIndex, chapterNumber) => {
               kind: "splash",
               rect: [box.x, box.y, box.w, headerH],
               data: {
-                label: `Chapter ${pad2(chapterNumber)}`,
+                label: `Chapter ${chapterNumber}`,
                 kanji: chapterKanji(chapterNumber),
                 title: year.label,
                 arcTitle: year.arcTitle ?? "",
@@ -187,7 +185,7 @@ const yearPages = (year, yearIndex, chapterNumber) => {
           : {
               kind: "header",
               rect: [box.x, box.y, box.w, headerH],
-              data: { label: `Chapter ${pad2(chapterNumber)} · cont.`, title: year.label, jp: YEAR_KANJI[yearIndex] ?? "", compact: true }
+              data: { label: `Chapter ${chapterNumber}, continued`, title: year.label, jp: YEAR_KANJI[yearIndex] ?? "", compact: true }
             }
       ];
       const slots = opening ? CAPACITY.projectsOnChapterOpening : CAPACITY.projectsPerContinuation;
@@ -226,8 +224,8 @@ const teaserPage = (yearNumber) => ({
         seed: yearNumber,
         arc:
           yearNumber === 3
-            ? { label: "UPCOMING VOLUME // 02", subtitle: "Distributed ML & Systems", notes: ["ML Infrastructure & Pipelines", "Production AI Tooling", "Open-Source Engineering"] }
-            : { label: "HORIZON ARC // 03", subtitle: "Capstone & Scale", notes: ["Research & Thesis Build", "High-Throughput Systems", "Graduation Cohort 2028"] }
+            ? { label: "Volume 2", subtitle: "Distributed ML & Systems", notes: ["ML Infrastructure & Pipelines", "Production AI Tooling", "Open-Source Engineering"] }
+            : { label: "Volume 3", subtitle: "Capstone & Scale", notes: ["Research & Thesis Build", "High-Throughput Systems", "Graduation Cohort 2028"] }
       }
     }
   ]
@@ -254,14 +252,14 @@ const contactPage = (p, chapterNumber) => ({
       {
         kind: "header",
         rect: [box.x, box.y, box.w, headerH],
-        data: { label: `Chapter ${pad2(chapterNumber)} // Dispatch`, title: "Contact", jp: "連絡先" }
+        data: { label: `Chapter ${chapterNumber}`, title: "Contact", jp: "連絡先" }
       }
     ];
     if (photoH) {
       blocks.push({
         kind: "photoPanel",
         rect: [box.x, box.y + headerH + 0.012, box.w, photoH],
-        data: { src: p.media.photos.contact, focus: [0.52, 0.34], tone: "soft", plateNo: "PLATE 04" }
+        data: { src: p.media.photos.contact, focus: [0.52, 0.34], tone: "soft" }
       });
     }
     stackRects(box, box.y + headerH + 0.024 + photoH, rows.length, 0.012).forEach((rect, i) =>
@@ -302,8 +300,8 @@ export function buildBook(p) {
   if (foundations.length) {
     const certPageCount = p.certificates?.length ? Math.ceil(p.certificates.length / CAPACITY.certificatesPerPage) : 0;
     const toc = [];
-    if (p.certificates?.length) toc.push({ at: 0, label: `Chapter ${pad2(chapterNumber)}`, title: "Certificates", jp: "修了証" });
-    if (p.hackathons?.length) toc.push({ at: certPageCount, label: certPageCount ? "" : `Chapter ${pad2(chapterNumber)}`, title: "Hackathons", jp: "ハッカソン" });
+    if (p.certificates?.length) toc.push({ at: 0, label: `Chapter ${chapterNumber}`, title: "Certificates", jp: "修了証" });
+    if (p.hackathons?.length) toc.push({ at: certPageCount, label: certPageCount ? "" : `Chapter ${chapterNumber}`, title: "Hackathons & Events", jp: "ハッカソン" });
     sections.push({ pages: foundations, toc });
     chapterNumber += 1;
   }
@@ -312,7 +310,7 @@ export function buildBook(p) {
     if (!year.projects?.length) return;
     sections.push({
       pages: yearPages(year, yearIndex, chapterNumber),
-      toc: [{ at: 0, label: `Chapter ${pad2(chapterNumber)}`, title: year.label, jp: YEAR_KANJI[yearIndex] ?? "" }]
+      toc: [{ at: 0, label: `Chapter ${chapterNumber}`, title: year.label, jp: YEAR_KANJI[yearIndex] ?? "" }]
     });
     chapterNumber += 1;
   });
@@ -324,7 +322,7 @@ export function buildBook(p) {
 
   sections.push({
     pages: [contactPage(p, chapterNumber), closingPage(p)],
-    toc: [{ at: 0, label: `Chapter ${pad2(chapterNumber)}`, title: "Contact", jp: "連絡先" }]
+    toc: [{ at: 0, label: `Chapter ${chapterNumber}`, title: "Contact", jp: "連絡先" }]
   });
 
   // Flatten, padding each section so every chapter opens on a right-hand page.
@@ -359,7 +357,7 @@ export function buildBook(p) {
   const rowArea = tocBox.h - headerH - 0.14;
   const rowH = Math.min(0.074, rowArea / Math.max(rowCount, 1));
   pages[0].blocks = [
-    { kind: "tocHeader", rect: [tocBox.x, tocBox.y, tocBox.w, headerH], data: { title: "Contents", jp: "目次", label: "Chapter 00 // Index" } },
+    { kind: "tocHeader", rect: [tocBox.x, tocBox.y, tocBox.w, headerH], data: { title: "Contents", jp: "目次", label: "Vol. 1" } },
     ...toc.slice(0, rowCount).map((entry, i) => ({
       kind: "tocEntry",
       rect: [tocBox.x, tocBox.y + headerH + 0.02 + i * rowH, tocBox.w, rowH * 0.92],
