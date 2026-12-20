@@ -149,8 +149,20 @@ export function PlainVersion({ canReturn = true }) {
                 <li key={h.name}>
                   <span className="plain__ledger-idx">{i + 1}</span>
                   <div>
-                    <strong>{h.name}</strong>
+                    <strong>
+                      {h.repoUrl ? (
+                        <a href={h.repoUrl} {...external}>
+                          {h.name} ↗
+                        </a>
+                      ) : (
+                        h.name
+                      )}
+                    </strong>
                     {h.note && <p>{h.note}</p>}
+                    {h.description && <p>{h.description}</p>}
+                    {h.images?.map((src) => (
+                      <img key={src} className="plain__ledger-photo" src={src} alt={`${h.name} team photo`} loading="lazy" />
+                    ))}
                   </div>
                 </li>
               ))}

@@ -757,6 +757,23 @@ const drawProjectFigure = (g, fig, figureKey, inverted) => {
       ctx.stroke();
       break;
     }
+    case "kavach": {
+      // Shield over a masked record: one value shown, the rest barred
+      const sw = s * 0.34;
+      const top = cy - s * 0.36;
+      ctx.beginPath();
+      ctx.moveTo(cx, top);
+      ctx.lineTo(cx + sw, top + s * 0.12);
+      ctx.quadraticCurveTo(cx + sw, cy + s * 0.22, cx, cy + s * 0.4);
+      ctx.quadraticCurveTo(cx - sw, cy + s * 0.22, cx - sw, top + s * 0.12);
+      ctx.closePath();
+      ctx.stroke();
+      [0.4, 0.4, 0.26].forEach((w, i) => {
+        ctx.fillStyle = i === 1 ? accent : stroke;
+        ctx.fillRect(cx - (s * w) / 2, cy - s * 0.14 + i * s * 0.13, s * w, s * 0.065);
+      });
+      break;
+    }
     default: {
       // IoT Tracker exploded orthographic bearing rings & housing
       [0.28, 0.19, 0.1].forEach((rr, idx) => {
@@ -1093,6 +1110,7 @@ const DRAW = {
     inkRect(g, r.x, r.y, r.w, r.h, 2.6);
     const idxTag = `No. ${data.index + 1}`;
     const tagBox = monoTag(g, idxTag, r.x + 14 * u, r.y + 14 * u, 14.5 * u, { bg: INK, fg: PAPER });
+    if (data.images?.length) monoTag(g, "Open", r.x + r.w - 14 * u, r.y + 14 * u, 13.5 * u, { bg: INK, fg: PAPER, align: "right" });
     const nameFit = fitWrapped(ctx, data.name, r.w * 0.74 - tagBox.w, Math.min(r.h * 0.56, r.h - 50 * u), 28 * u, "display", "700", 2);
     ctx.save();
     ctx.fillStyle = INK;

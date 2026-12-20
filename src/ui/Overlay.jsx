@@ -160,17 +160,18 @@ const DetailModal = () => {
   }, [detail]);
   if (!detail) return null;
   const { item, year } = detail;
+  const title = item.title ?? item.name; // hackathons have a name, projects a title
   const close = () => dialog.current.close();
   const repo = item.repoUrl ?? portfolio.links.github;
   const index = ALL_PROJECTS.findIndex((p) => p.item === item);
   const go = (offset) => {
-    const target = ALL_PROJECTS[index + offset];
+    const target = index >= 0 && ALL_PROJECTS[index + offset];
     if (target) useStore.setState({ detail: target });
   };
   return (
     <dialog ref={dialog} className="modal" aria-labelledby="detail-title" onClick={close} onClose={() => useStore.setState({ detail: null })}>
       <article
-        key={item.title}
+        key={title}
         className="modal__panel modal__panel--manga detail"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => {
@@ -180,16 +181,16 @@ const DetailModal = () => {
       >
         <div className="detail__topbar">
           <span className="detail__meta">
-            {year}
+            {year ?? "Hackathon"}
           </span>
-          <button ref={closeRef} type="button" className="detail__close" onClick={close} aria-label="Close project">
+          <button ref={closeRef} type="button" className="detail__close" onClick={close} aria-label="Close details">
             <kbd>Esc</kbd>
             <Icon name="close" />
           </button>
         </div>
 
         <h2 id="detail-title" className="detail__title">
-          {item.title}
+          {title}
         </h2>
         {item.note && <p className="detail__note">{item.note}</p>}
 
@@ -209,7 +210,7 @@ const DetailModal = () => {
         {item.images?.length > 0 && (
           <div className="detail__images">
             {item.images.map((src) => (
-              <img key={src} src={src} alt={`${item.title} screenshot`} loading="lazy" />
+              <img key={src} src={src} alt={`${title} ${item.title ? "screenshot" : "team photo"}`} loading="lazy" />
             ))}
           </div>
         )}
@@ -226,7 +227,7 @@ const DetailModal = () => {
           )}
         </div>
 
-        {ALL_PROJECTS.length > 1 && (
+        {index >= 0 && ALL_PROJECTS.length > 1 && (
           <nav className="detail__browse" aria-label="Other projects">
             <button type="button" className="detail__nav-btn" onClick={() => go(1)} disabled={index >= ALL_PROJECTS.length - 1}>
               ← Next project

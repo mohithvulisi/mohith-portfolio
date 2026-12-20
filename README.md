@@ -24,7 +24,7 @@ Node 18+.
 ## Add to the book (edit `src/content/portfolio.js` only)
 
 1. **Project:** add `{ title: "Name", note: "optional" }` to the right year's `projects`.
-2. **Hackathon:** add `{ name: "Event", note: "optional" }` to `hackathons`.
+2. **Hackathon:** add `{ name: "Event", note: "optional" }` to `hackathons`. With `images`, its card opens a popup.
 3. **Certificate:** add `{ name: "Course", issuer: "optional", certificateUrl: "optional" }` to `certificates`.
 4. **New year:** push `{ label: "3rd year", projects: [ ... ] }` onto `years`; its "to be continued" teaser disappears by itself.
 5. Optional per item: `description`, `stack: []`, `repoUrl`, `liveUrl`, `images: []`. Pages, table of contents, page numbers and page count all re-flow on their own.

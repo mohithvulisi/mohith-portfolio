@@ -13,7 +13,7 @@ export const PLANNED_YEARS = 4;
 
 const CAPACITY = {
   certificatesPerPage: 4,
-  hackathonsPerPage: 5,
+  hackathonsPerPage: 4,
   projectsOnChapterOpening: 2,
   projectsPerContinuation: 3,
   tocRows: 11

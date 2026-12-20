@@ -81,6 +81,19 @@ export const portfolio = {
       arcTitle: "Data, ML & Interfaces",
       projects: [
         {
+          title: "Kavach",
+          note: "2nd place, ZENITH '26",
+          figure: "kavach",
+          category: "Data & Security",
+          description: "Role-based data masking proxy for banks, built by a team of four. It finds personal data on its own and masks every answer by role, across SQLite, PostgreSQL and MySQL.",
+          stack: ["Python", "FastAPI", "React", "TypeScript", "PostgreSQL", "MySQL"],
+          repoUrl: "https://github.com/mohithvulisi/kavach",
+          images: [
+            "/assets/projects/kavach-compare.webp",
+            "/assets/projects/kavach-catalog.webp"
+          ]
+        },
+        {
           title: "Student Performance Dashboard",
           note: "STAR98 Dataset EDA",
           figure: "star98",
@@ -162,6 +175,13 @@ export const portfolio = {
     }
   ],
   hackathons: [
+    {
+      name: "ZENITH '26",
+      note: "2nd place, ₹75,000 · National level",
+      description: "A 36-hour national-level hackathon at MLRIT that drew 350 teams from 144 colleges. Our team of four took second place and ₹75,000 with Kavach, a data masking proxy for banks. Photo: Namasthe Telangana, 20 December 2026.",
+      repoUrl: "https://github.com/mohithvulisi/kavach",
+      images: ["/assets/hackathons/zenith-2026.webp"]
+    },
     { name: "Codex & Agent AI Meetup", note: "HITEC City · Codex, Entire & UiPath Agents" },
     { name: "Zignasa 2K25", note: "AI automation · Technical Innovation" },
     { name: "Ignitia Tech Fest", note: "Treeman · Featured Showcase" },

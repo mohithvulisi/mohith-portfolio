@@ -1184,6 +1184,13 @@ a.plain__cert-thumb:hover {
   object-fit: cover;
 }
 
+.plain__ledger-photo {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+  border: 1.5px solid var(--sumi);
+}
+
 .plain__ledger strong {
   display: block;
   font: 700 16px var(--font-ui);

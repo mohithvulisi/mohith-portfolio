@@ -568,6 +568,11 @@ export const activateHit = (action) => {
       break;
     case "certificate":
     case "hackathon": {
+      if (action.item.images?.length) {
+        sfx.tick();
+        store().set({ detail: action });
+        break;
+      }
       sfx.stamp();
       const url = action.item.certificateUrl ?? action.item.liveUrl ?? action.item.repoUrl;
       if (url) window.open(url, "_blank", "noopener,noreferrer");
