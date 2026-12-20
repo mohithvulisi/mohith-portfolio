@@ -1082,7 +1082,7 @@ const DRAW = {
     const textW = r.w - sealW - 44 * u;
     monoTag(g, `No. ${data.index + 1}`, textX, r.y + 18 * u, 14.5 * u, { bg: PAPER, fg: SHU, border: SHU });
     if (data.certificateUrl) {
-      monoTag(g, "Verify ↗", textX + textW, r.y + 18 * u, 13.5 * u, { bg: SHU, fg: PAPER, align: "right" });
+      monoTag(g, data.certificateUrl.startsWith("http") ? "Verify ↗" : "View ↗", textX + textW, r.y + 18 * u, 13.5 * u, { bg: SHU, fg: PAPER, align: "right" });
     }
     const nameFit = fitWrapped(ctx, data.name, textW, r.h * 0.44, 34 * u, "display", "700", 2);
     ctx.save();

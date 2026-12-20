@@ -191,6 +191,13 @@ export const portfolio = {
   ],
   certificates: [
     {
+      name: "ZENITH '26 Achievement",
+      issuer: "SCOPE Club, MLRIT",
+      issued: "Dec 19, 2026",
+      certificateUrl: "/assets/certificates/zenith-2026.webp",
+      image: "/assets/certificates/zenith-2026.webp"
+    },
+    {
       name: "Claude 101",
       issuer: "Claude Academy",
       issued: "Nov 22, 2026",

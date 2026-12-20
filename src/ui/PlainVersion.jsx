@@ -194,12 +194,12 @@ export function PlainVersion({ canReturn = true }) {
                   </div>
                   {c.image && (
                     c.certificateUrl ? (
-                      <a className="plain__cert-thumb" href={c.certificateUrl} {...external} aria-label={`Verify ${c.name} badge`}>
-                        <img src={c.image} alt={`${c.name} badge from ${c.issuer}`} loading="lazy" />
+                      <a className="plain__cert-thumb" href={c.certificateUrl} {...external} aria-label={`Open ${c.name}`}>
+                        <img src={c.image} alt={`${c.name} certificate from ${c.issuer}`} loading="lazy" />
                       </a>
                     ) : (
                       <span className="plain__cert-thumb">
-                        <img src={c.image} alt={`${c.name} badge from ${c.issuer}`} loading="lazy" />
+                        <img src={c.image} alt={`${c.name} certificate from ${c.issuer}`} loading="lazy" />
                       </span>
                     )
                   )}
