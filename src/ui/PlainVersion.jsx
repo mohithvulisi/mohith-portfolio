@@ -28,6 +28,7 @@ export function PlainVersion({ canReturn = true }) {
   }, [allProjects, filter]);
 
   const links = [
+    { label: "Résumé", value: "Open the PDF", href: p.links.resume },
     { label: "Email", value: p.links.email?.replace(/^mailto:/, ""), href: p.links.email },
     { label: "Phone", value: p.links.phone, href: p.links.phone && `tel:${p.links.phone.replace(/\s+/g, "")}` },
     { label: "GitHub", value: p.links.github?.replace(/^https?:\/\//, ""), href: p.links.github },
@@ -59,14 +60,19 @@ export function PlainVersion({ canReturn = true }) {
               {p.name}
             </h1>
             <p className="plain__role">{p.role}</p>
+            {p.award && (
+              <p className="plain__award">
+                <a href="#plain-hackathons">{p.award.title}</a> · {p.award.note}
+              </p>
+            )}
             <div className="plain__meta-row">
               <span>{p.college.name} · {p.college.branch} · {p.college.year}</span>
               {p.location && <span>{p.location}</span>}
               {p.extraRole && <span>{p.extraRole}</span>}
             </div>
             <div className="plain__quicklinks">
-              {links.slice(0, 4).map((l) => (
-                <a key={l.label} href={l.href} {...(l.href.startsWith("http") ? external : {})}>
+              {links.slice(0, 5).map((l) => (
+                <a key={l.label} href={l.href} {...(/^(mailto|tel):/.test(l.href) ? {} : external)}>
                   {l.label} ↗
                 </a>
               ))}
@@ -215,7 +221,7 @@ export function PlainVersion({ canReturn = true }) {
             {links.map((l) => (
               <li key={l.label}>
                 <span className="plain__label">{l.label}</span>
-                <a href={l.href} {...(l.href.startsWith("http") ? external : {})}>
+                <a href={l.href} {...(/^(mailto|tel):/.test(l.href) ? {} : external)}>
                   {l.value}
                 </a>
               </li>

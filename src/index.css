@@ -149,6 +149,7 @@ body {
 
 .hud-btn--index {
   padding: 0 16px;
+  text-decoration: none;
   color: var(--foil);
 }
 
@@ -957,6 +958,23 @@ body {
   color: var(--ink-2);
 }
 
+.plain__award {
+  margin: 0 0 20px;
+  padding-left: 12px;
+  border-left: 3px solid var(--shu);
+  font: 500 16px/1.4 var(--font-ui);
+}
+
+.plain__award a {
+  color: var(--sumi);
+  font-weight: 700;
+  text-underline-offset: 3px;
+}
+
+#plain-hackathons {
+  scroll-margin-top: 80px;
+}
+
 .plain__meta-row {
   display: flex;
   flex-wrap: wrap;
@@ -1270,6 +1288,9 @@ a.plain__cert-thumb:hover {
   }
   .hud-btn--index {
     padding: 0 12px;
+  }
+  .hud-btn--fullscreen {
+    display: none;
   }
   .shelf-cue {
     max-width: calc(100vw - 24px);

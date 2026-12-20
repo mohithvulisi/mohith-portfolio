@@ -29,6 +29,8 @@ Node 18+.
 4. **New year:** push `{ label: "3rd year", projects: [ ... ] }` onto `years`; its "to be continued" teaser disappears by itself.
 5. Optional per item: `description`, `stack: []`, `repoUrl`, `liveUrl`, `images: []`. Pages, table of contents, page numbers and page count all re-flow on their own.
 
+The résumé is `public/Mohith-Sai-Vulisi-Resume.pdf`, linked from `links.resume`; `award` sets the line on the cover.
+
 Photos and the cover reel live in `public/assets` and are listed under `media` in the same file. Remove any entry and that panel falls back to procedural ink art.
 
 ## Reading controls
@@ -44,7 +46,7 @@ Photos and the cover reel live in `public/assets` and are listed under `media` i
 
 Reading progresses right to left like a printed manga: the right-hand page comes first, and each leaf lifts from the left stack and lands on the right. Portrait screens show one page at a time and pan right → left before turning.
 
-"Index view" (top right) shows the same content as an editorial monograph index. Browsers without WebGL get it automatically.
+"Quick view" (top right) shows the same content as an editorial monograph index. Browsers without WebGL get it automatically.
 
 ## How it is put together
 

@@ -225,7 +225,7 @@ const teaserPage = (yearNumber) => ({
         arc:
           yearNumber === 3
             ? { label: "Volume 2", subtitle: "Distributed ML & Systems", notes: ["ML Infrastructure & Pipelines", "Production AI Tooling", "Open-Source Engineering"] }
-            : { label: "Volume 3", subtitle: "Capstone & Scale", notes: ["Research & Thesis Build", "High-Throughput Systems", "Graduation Cohort 2028"] }
+            : { label: "Volume 3", subtitle: "Capstone & Scale", notes: ["Research & Thesis Build", "High-Throughput Systems", "Graduation Cohort 2029"] }
       }
     }
   ]
@@ -240,6 +240,7 @@ const contactPage = (p, chapterNumber) => ({
   kind: "contact",
   build: (box) => {
     const rows = [
+      { key: "resume", label: "Résumé", jp: "履歴", value: "Open the PDF", href: p.links.resume },
       { key: "email", label: "Email", jp: "伝令", value: p.links.email?.replace(/^mailto:/, ""), href: p.links.email },
       { key: "phone", label: "Phone", jp: "電話", value: p.links.phone, href: p.links.phone && `tel:${p.links.phone.replace(/\s+/g, "")}` },
       { key: "github", label: "GitHub", jp: "開拓", value: p.links.github?.replace(/^https?:\/\//, ""), href: p.links.github },

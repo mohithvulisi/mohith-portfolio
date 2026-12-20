@@ -349,6 +349,24 @@ export const renderCoverArt = (height = 1600) => {
   ctx.fillText("MLRIT · Hyderabad", win.x + win.w, midY);
   ctx.restore();
 
+  if (portfolio.award) {
+    foil(
+      L,
+      (c) => {
+        c.font = font(fitSize(c, portfolio.award.title, W * 0.836, 38 * u, "display", "800"), "display", "800");
+        c.textAlign = "left";
+        c.fillText(portfolio.award.title, W * 0.082, midY + 60 * u);
+      },
+      { x: W * 0.08, y: midY + 20 * u, w: W * 0.84, h: 50 * u }
+    );
+    ctx.save();
+    ctx.font = font(20 * u, "ui", "600");
+    ctx.fillStyle = "rgba(242, 237, 226, 0.92)";
+    ctx.textAlign = "left";
+    ctx.fillText(portfolio.award.note, W * 0.084, midY + 90 * u);
+    ctx.restore();
+  }
+
   // Editorial corner plate breaking cleanly over the upper-right of the reel window
   const tagW = 224 * u;
   const tagH = 54 * u;

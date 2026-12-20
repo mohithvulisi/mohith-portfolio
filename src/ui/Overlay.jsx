@@ -140,7 +140,7 @@ const HelpModal = () => {
           <dd>Tab moves through the projects and links on the page</dd>
         </dl>
         <button type="button" className="text-link" onClick={() => useStore.setState({ help: false, plain: true })}>
-          Open the Index view instead →
+          Open the Quick view instead →
         </button>
       </div>
     </dialog>
@@ -441,12 +441,17 @@ const Chrome = () => {
       </header>
       <div className="controls">
         <button type="button" className="hud-btn hud-btn--index" onClick={() => useStore.setState({ plain: true })}>
-          Index view
+          Quick view
         </button>
+        {portfolio.links.resume && (
+          <a className="hud-btn hud-btn--index" href={portfolio.links.resume} target="_blank" rel="noopener noreferrer">
+            Résumé
+          </a>
+        )}
         <button type="button" className="hud-btn" onClick={toggleMute} aria-label={muted ? "Turn sound on" : "Mute sound"} aria-pressed={muted}>
           <Icon name={muted ? "muted" : "sound"} />
         </button>
-        <button type="button" className="hud-btn" onClick={fullscreen} aria-label="Toggle fullscreen">
+        <button type="button" className="hud-btn hud-btn--fullscreen" onClick={fullscreen} aria-label="Toggle fullscreen">
           <Icon name="fullscreen" />
         </button>
         <button type="button" className="hud-btn" onClick={() => useStore.setState({ help: true })} aria-label="How to read this book">

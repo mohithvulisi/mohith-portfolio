@@ -10,7 +10,8 @@
 export const portfolio = {
   tagline: "What am I?",
   name: "Mohith Sai Vulisi",
-  role: "Data Analyst · AI Systems Orchestrator · AI-Native Developer",
+  role: "Data & AI Developer",
+  award: { title: "2nd place, ZENITH '26", note: "National-level hackathon, 350 teams" },
   college: { name: "MLRIT", branch: "CSE (DS)", year: "II-I year" },
   extraRole: "A designer in SCYTE",
   location: "Hyderabad, IN",
@@ -19,7 +20,8 @@ export const portfolio = {
     leetcode: "https://leetcode.com/u/FvZpxu9yqi",
     linkedin: "https://linkedin.com/in/mohith-sai-vulisi-692b3a388",
     email: "mailto:vulisimohithsai@gmail.com",
-    phone: "9618874569"
+    phone: "9618874569",
+    resume: "/Mohith-Sai-Vulisi-Resume.pdf"
   },
   years: [
     {
@@ -67,7 +69,7 @@ export const portfolio = {
         },
         {
           title: "Treeman",
-          note: "Ignitia Finalist",
+          note: "Ignitia Showcase",
           figure: "treeman",
           category: "Full-Stack & AI",
           description: "Accessible job-matching and professional networking portal built with React, Node.js, and Gemini AI for MLRIT Ignitia.",
@@ -85,7 +87,7 @@ export const portfolio = {
           note: "2nd place, ZENITH '26",
           figure: "kavach",
           category: "Data & Security",
-          description: "Role-based data masking proxy for banks, built by a team of four. It finds personal data on its own and masks every answer by role, across SQLite, PostgreSQL and MySQL.",
+          description: "Role-based data masking proxy for banks, built by a team of four. It finds personal data on its own and masks every answer by role. I worked on the web console's design and frontend, and on testing the masking.",
           stack: ["Python", "FastAPI", "React", "TypeScript", "PostgreSQL", "MySQL"],
           repoUrl: "https://github.com/mohithvulisi/kavach",
           images: [
@@ -101,6 +103,7 @@ export const portfolio = {
           description: "Streamlit app for exploring California STAR98 data: pupil-teacher ratios, funding variance, and cohort outcomes across 300+ districts.",
           stack: ["Python", "Pandas", "Plotly", "Streamlit"],
           repoUrl: "https://github.com/mohithvulisi/star98-student-performance-dashboard",
+          liveUrl: "https://star98-student-performance-dashboard-ljrvxssrzt3kc5s687dkvb.streamlit.app/",
           images: [
             "/assets/projects/star98-dashboard.webp"
           ]
@@ -113,6 +116,7 @@ export const portfolio = {
           description: "Placement data dashboard built with SQLite and Streamlit, with a SQL query page for exploring branch trends and offer distributions.",
           stack: ["Python", "SQL", "Streamlit", "SQLite", "Plotly"],
           repoUrl: "https://github.com/mohithvulisi/placement-analytics-dashboard",
+          liveUrl: "https://placement-analytics-dashboard-iqprhtyb5rtsczuqxbq43x.streamlit.app/",
           images: [
             "/assets/projects/placement-overview.webp",
             "/assets/projects/placement-sql-lab.webp"
@@ -153,6 +157,7 @@ export const portfolio = {
           description: "A location tracker that comes apart as you scroll, drawn with HTML5 Canvas image sequences.",
           stack: ["JavaScript", "HTML5 Canvas", "CSS3", "Scroll FX"],
           repoUrl: "https://github.com/mohithvulisi/lot-tracker",
+          liveUrl: "https://lot-tracker-five.vercel.app",
           images: [
             "/assets/projects/lot-teardown.webp",
             "/assets/projects/lot-hero.webp"
@@ -183,7 +188,7 @@ export const portfolio = {
       images: ["/assets/hackathons/zenith-2026.webp"]
     },
     { name: "Codex & Agent AI Meetup", note: "HITEC City · Codex, Entire & UiPath Agents" },
-    { name: "Zignasa 2K25", note: "AI automation · Technical Innovation" },
+    { name: "Zignasa 2K25", note: "Hospital Supplier Agent · AI automation" },
     { name: "Ignitia Tech Fest", note: "Treeman · Featured Showcase" },
     { name: "KL University Hackathon", note: "24h Build Sprint" },
     { name: "Workshop Carnival 2.0", note: "Prototyping & Systems" },
@@ -221,7 +226,7 @@ export const portfolio = {
     photos: {
       prologue: "/assets/photos/pondering.webp",
       portrait: "/assets/photos/portrait.webp",
-      foundations: "/assets/photos/pendant.webp",
+      foundations: "/assets/hackathons/zenith-2026.webp",
       contact: "/assets/photos/suit.webp",
       closing: "/assets/photos/hyacinth.webp"
     }
