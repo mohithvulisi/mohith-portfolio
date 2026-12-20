@@ -34,7 +34,7 @@ const Loader = () => {
   if (gone) return null;
   const pct = Math.min(100, Math.round(progress * 100));
   return (
-    <div className={`loader ${ready ? "loader--done" : ""}`} role="status" aria-live="polite">
+    <div className={`loader ${ready ? "loader--done" : ""}`}>
       <div className="loader__marks" aria-hidden="true">
         <span />
         <span />
@@ -58,10 +58,13 @@ const Loader = () => {
           filter="url(#brush)"
         />
       </svg>
-      <p className="loader__label">Inking the pages, {pct}%</p>
+      <p className="loader__label" role="status">Inking the pages, {pct}%</p>
       <span className="loader__bar" aria-hidden="true">
         <span style={{ transform: `scaleX(${Math.max(0.06, progress)})` }} />
       </span>
+      <button type="button" className="text-link" onClick={() => useStore.setState({ plain: true })}>
+        Skip to Quick view
+      </button>
     </div>
   );
 };

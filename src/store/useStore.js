@@ -119,6 +119,7 @@ export const motion = {
   room: { live: 0, context: "shelf", blur: 0, dim: 1 },
   lamp: 0, // reading light, 0..1
   glint: -1, // position of the light sweep across the cover foil
+  seal: 0, // award seal on the cover: 0 = not stamped yet, 1 = pressed on
   intro: 1, // 1 = pulled back before the opening push-in
   highlight: 0 // eased hover-highlight strength on the page under the pointer
 };

@@ -13,13 +13,13 @@ export function PlainVersion({ canReturn = true }) {
   useEffect(() => heading.current?.focus(), []);
 
   const allProjects = useMemo(
-    () => p.years.flatMap((year) => year.projects.map((proj) => ({ ...proj, year: year.label }))),
+    () => [...p.years].reverse().flatMap((year) => year.projects.map((proj) => ({ ...proj, year: year.label }))),
     [p.years]
   );
 
   const filters = useMemo(() => {
     const cats = new Set(allProjects.map((pr) => pr.category).filter(Boolean));
-    return ["All", ...p.years.map((y) => y.label), ...cats];
+    return ["All", ...p.years.map((y) => y.label).reverse(), ...cats];
   }, [allProjects, p.years]);
 
   const visibleProjects = useMemo(() => {
@@ -114,6 +114,7 @@ export function PlainVersion({ canReturn = true }) {
           <div className="plain__grid">
             {visibleProjects.map((project, idx) => (
               <article key={project.title} className="plain__card">
+                {project.images?.[0] && <img className="plain__card-shot" src={project.images[0]} alt={`${project.title} screenshot`} loading="lazy" />}
                 <div className="plain__card-top">
                   <span className="plain__card-idx">{idx + 1}</span>
                   <span className="plain__card-year">{project.year}{project.category ? ` · ${project.category}` : ""}</span>

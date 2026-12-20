@@ -11,7 +11,7 @@ export const portfolio = {
   tagline: "What am I?",
   name: "Mohith Sai Vulisi",
   role: "Data & AI Developer",
-  award: { title: "2nd place, ZENITH '26", note: "National-level hackathon, 350 teams" },
+  award: { title: "2nd place, ZENITH '26", note: "National-level hackathon, 350 teams", seal: ["2nd", "place"] },
   college: { name: "MLRIT", branch: "CSE (DS)", year: "II-I year" },
   extraRole: "A designer in SCYTE",
   location: "Hyderabad, IN",

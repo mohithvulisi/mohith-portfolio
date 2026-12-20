@@ -236,6 +236,7 @@ export function HeroBook() {
   const root = useRef();
   const body = useRef();
   const frontCover = useRef();
+  const seal = useRef();
   const backCover = useRef();
   const leftBlock = useRef();
   const rightBlock = useRef();
@@ -317,14 +318,16 @@ export function HeroBook() {
       uBrightness: { value: 0.96 }
     };
     const reel = new ShaderMaterial({ uniforms: reelUniforms, vertexShader: REEL_VERTEX, fragmentShader: REEL_FRAGMENT, side: FrontSide });
-    const [bx, by, bw, bh] = art.cover.balloon.rect;
-    const balloon = {
-      geometry: new PlaneGeometry(bw * BOOK.coverW, bh * BOOK.coverH),
-      material: new MeshStandardMaterial({ map: textureFrom(art.cover.balloon.canvas, true), transparent: true, alphaTest: 0.02, roughness: 0.4 }),
-      position: [-BOOK.coverW + (bx + bw / 2) * BOOK.coverW, BOOK.coverH / 2 - (by + bh / 2) * BOOK.coverH]
-    };
+    const coverLayer = ({ canvas, rect: [x, y, w, h] }) => ({
+      geometry: new PlaneGeometry(w * BOOK.coverW, h * BOOK.coverH),
+      material: new MeshStandardMaterial({ map: textureFrom(canvas, true), transparent: true, alphaTest: 0.02, roughness: 0.4 }),
+      position: [-BOOK.coverW + (x + w / 2) * BOOK.coverW, BOOK.coverH / 2 - (y + h / 2) * BOOK.coverH]
+    });
+    const balloon = coverLayer(art.cover.balloon);
+    const seal = art.cover.seal && coverLayer(art.cover.seal);
     return {
       balloon,
+      seal,
       leafGeometry,
       leaves,
       frontInner,
@@ -833,6 +836,11 @@ export function HeroBook() {
       halo.current.quaternion.copy(state.camera.quaternion);
     }
     parts.glint.value = motion.glint;
+    if (seal.current) {
+      seal.current.visible = motion.seal > 0;
+      seal.current.scale.setScalar(1 + (1 - motion.seal) * 1.4);
+      parts.seal.material.opacity = Math.min(1, motion.seal * 2);
+    }
 
     const target = st.focusedHit ?? st.hoveredHit;
     if ((target?.key ?? null) !== frame.highlightKey) {
@@ -903,6 +911,7 @@ export function HeroBook() {
               position={[-BOOK.coverW + (win.x + win.w / 2) * BOOK.coverW, BOOK.coverH / 2 - (win.y + win.h / 2) * BOOK.coverH, half + 0.0008]}
             />
             <mesh geometry={parts.balloon.geometry} material={parts.balloon.material} position={[...parts.balloon.position, half + 0.0018]} />
+            {parts.seal && <mesh ref={seal} visible={false} geometry={parts.seal.geometry} material={parts.seal.material} position={[...parts.seal.position, half + 0.0024]} />}
             <Leaf geometry={parts.leafGeometry} material={parts.frontInner} position={[0, 0, -half]} />
           </group>
 

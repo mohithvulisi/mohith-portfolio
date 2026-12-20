@@ -1076,6 +1076,18 @@ body {
   border: 1.5px solid var(--sumi);
 }
 
+.plain__card-shot {
+  display: block;
+  width: calc(100% + 40px);
+  max-width: none;
+  margin: -20px -20px 16px;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  object-position: top;
+  background: var(--paper-2);
+  border-bottom: 1.5px solid var(--sumi);
+}
+
 .plain__card-top {
   display: flex;
   align-items: center;

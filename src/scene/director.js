@@ -5,6 +5,7 @@ import gsap from "gsap";
 import { Euler, MathUtils, Quaternion, Vector3 } from "three";
 import { book, motion, PHASE, useStore } from "../store/useStore";
 import { leafBackPage, leafFrontPage } from "../content/layout";
+import { portfolio } from "../content/portfolio";
 import { sfx } from "../audio/sfx";
 import { BOOK, SHELF } from "./metrics";
 
@@ -236,11 +237,13 @@ const arriveNear = () => {
   Object.assign(motion.room, { context: "near", live: 0, blur: 0 });
   gsap.to(motion.room, { blur: 1, dim: 0.9, duration: reduced() ? 0.2 : 0.9, ease: "power2.inOut" });
   if (!reduced()) gsap.fromTo(motion, { glint: -0.35 }, { glint: 1.35, duration: 1.6, ease: "power2.inOut", delay: 0.2 });
+  if (motion.seal === 0 && portfolio.award?.seal) gsap.to(motion, { seal: 1, duration: 0.26, ease: "power3.in", delay: 0.7, onComplete: () => sfx.stamp() });
 };
 
 const select = () => {
   if (!store().dispatch("SELECT")) return;
   store().markHintSeen();
+  if (reduced()) motion.seal = 1;
   prepareDolly();
   sfx.slide();
   sfx.whoosh();
@@ -289,6 +292,8 @@ const open = () => {
   textures?.renderNow(0);
   textures?.renderNow(1);
   textures?.setWindow(1);
+  gsap.killTweensOf(motion, "seal");
+  motion.seal = 1; // opened before the stamp landed
   sfx.coverOpen();
   store().set({ spread: 1, pageSide: "right" });
   const tl = gsap.timeline();

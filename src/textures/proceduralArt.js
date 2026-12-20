@@ -248,6 +248,31 @@ const drawObiPaper = (L, x, y, w, h, u, rand) => {
 
 // ── front cover ─────────────────────────────────────────────────────────────
 
+// Award seal: its own layer, so it can be stamped onto the cover on arrival.
+const renderSeal = ([big, small], size, W, H, centre) => {
+  const canvas = makeCanvas(size, size);
+  const c = canvas.getContext("2d");
+  const r = canvas.width / 2;
+  c.translate(r, r);
+  c.rotate(-0.21);
+  c.fillStyle = OBI_ACCENT;
+  c.beginPath();
+  c.arc(0, 0, r * 0.96, 0, Math.PI * 2);
+  c.fill();
+  c.strokeStyle = OBI_PAPER;
+  c.lineWidth = r * 0.035;
+  c.beginPath();
+  c.arc(0, 0, r * 0.83, 0, Math.PI * 2);
+  c.stroke();
+  c.fillStyle = OBI_PAPER;
+  c.textAlign = "center";
+  c.font = font(fitSize(c, big, r * 1.3, r * 0.66, "display", "800"), "display", "800");
+  c.fillText(big, 0, r * 0.14);
+  c.font = font(r * 0.32, "ui", "700");
+  c.fillText(small, 0, r * 0.48);
+  return { canvas, rect: [(centre.x - size / 2) / W, (centre.y - size / 2) / H, size / W, size / H] };
+};
+
 export const renderCoverArt = (height = 1600) => {
   const H = Math.round(height);
   const W = Math.round(H * COVER_ASPECT);
@@ -458,6 +483,7 @@ export const renderCoverArt = (height = 1600) => {
   return {
     ...finish(L),
     window: COVER_WINDOW,
+    seal: portfolio.award?.seal && renderSeal(portfolio.award.seal, 172 * u, W, H, { x: W * 0.2, y: win.y + win.h - 34 * u }),
     balloon: { canvas: bubbleCanvas, rect: [box.x / W, box.y / H, box.w / W, box.h / H] }
   };
 };
