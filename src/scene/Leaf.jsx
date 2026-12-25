@@ -1,7 +1,7 @@
 import { CanvasTexture, Color, DoubleSide, MeshLambertMaterial, PlaneGeometry, RepeatWrapping, Vector2, Vector4 } from "three";
 import curlVertex from "../shaders/pageCurl.vert.glsl?raw";
 import curlFragment from "../shaders/pageCurl.frag.glsl?raw";
-import { makeCanvas, seeded } from "../textures/pageRenderer";
+import { makeCanvas, PAPER, seeded } from "../textures/pageRenderer";
 import { heightToNormal } from "../textures/proceduralArt";
 import { BOOK } from "./metrics";
 
@@ -12,6 +12,7 @@ export const createLeafGeometry = () => {
 };
 
 const HIGHLIGHT = new Color("#d4ae58");
+const BARE_PAPER = new Color(PAPER);
 export const GUTTER_BULGE = 0.24;
 
 let paperGrain = null;
@@ -68,7 +69,12 @@ export const createPageMaterial = (blank, { bulge = GUTTER_BULGE } = {}) => {
     uHighlightColor: { value: HIGHLIGHT },
     uHighlightAmount: { value: 0 },
     uTurnShadow: { value: new Vector4(0, 0, 0, 0.08) },
-    uRestSide: { value: 0 }
+    uRestSide: { value: 0 },
+    uInked: { value: new Vector2(1, 1) },
+    uPaper: { value: BARE_PAPER },
+    uLiftedFront: { value: new Vector4(0, 0, 0, 0) },
+    uLiftedBack: { value: new Vector4(0, 0, 0, 0) },
+    uLift: { value: 0 }
   };
   const material = new MeshLambertMaterial({
     map: blank,
@@ -95,7 +101,12 @@ export const createPageMaterial = (blank, { bulge = GUTTER_BULGE } = {}) => {
         "#include <map_fragment>",
         `#ifdef USE_MAP
            vec4 frontTexel = texture2D( map, vMapUv );
-           vec4 backTexel = texture2D( uBackMap, vec2( 1.0 - vMapUv.x, vMapUv.y ) );
+           vec2 backUv = vec2( 1.0 - vMapUv.x, vMapUv.y );
+           vec4 backTexel = texture2D( uBackMap, backUv );
+           if ( uInked.x < 1.0 ) frontTexel.rgb = inkIn( frontTexel.rgb, texture2D( map, vMapUv, 3.5 ).rgb, vMapUv, uInked.x );
+           if ( uInked.y < 1.0 ) backTexel.rgb = inkIn( backTexel.rgb, texture2D( uBackMap, backUv, 3.5 ).rgb, backUv, uInked.y );
+           frontTexel.rgb = liftOff( frontTexel.rgb, vec2( vMapUv.x, 1.0 - vMapUv.y ), uLiftedFront );
+           backTexel.rgb = liftOff( backTexel.rgb, vec2( backUv.x, 1.0 - backUv.y ), uLiftedBack );
            vec3 reverseInk = gl_FrontFacing ? backTexel.rgb : frontTexel.rgb;
            diffuseColor *= gl_FrontFacing ? frontTexel : backTexel;
            // subtle reverse-page ink show-through without muddying typography
@@ -116,7 +127,7 @@ export const createPageMaterial = (blank, { bulge = GUTTER_BULGE } = {}) => {
          #endif`
       );
   };
-  material.customProgramCacheKey = () => "manga-page-curl-v3";
+  material.customProgramCacheKey = () => "manga-page-curl-v5";
   return material;
 };
 

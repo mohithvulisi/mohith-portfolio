@@ -11,11 +11,11 @@ const SHU = "#b93824";
 const EMERALD = "#0b4936";
 
 export const FONT = {
-  display: '"Syne", "Zen Kaku Gothic New", sans-serif',
+  display: '"Unbounded", "Syne", "Zen Kaku Gothic New", sans-serif',
   kanji: '"Dela Gothic One", "Zen Kaku Gothic New", sans-serif',
   editorial: '"Instrument Serif", Georgia, serif',
   ui: '"Zen Kaku Gothic New", system-ui, sans-serif',
-  mono: '"IBM Plex Mono", ui-monospace, monospace'
+  label: '"Shantell Sans", "Zen Kaku Gothic New", system-ui, sans-serif'
 };
 
 // ── shared utilities ────────────────────────────────────────────────────────
@@ -323,7 +323,7 @@ const outlinedText = (g, text, x, y, size, { fill = PAPER, stroke = INK, strokeW
 const monoTag = (g, text, x, y, size, { bg = INK, fg = PAPER, border = null, padX = 0.65, align = "left" } = {}) => {
   const { ctx, u } = g;
   ctx.save();
-  ctx.font = font(size, "mono", "600");
+  ctx.font = font(size, "label", "600");
   const w = ctx.measureText(text).width + size * padX * 2;
   const h = size * 1.68;
   const left = align === "right" ? x - w : x;
@@ -461,7 +461,7 @@ const paper = (g) => {
 const pageNumber = (g) => {
   const { ctx, W, H, u, page } = g;
   ctx.save();
-  ctx.font = font(17.5 * u, "mono", "600");
+  ctx.font = font(17.5 * u, "label", "600");
   ctx.fillStyle = "#3a322b";
   ctx.textBaseline = "middle";
   const y = H - 28 * u;
@@ -883,7 +883,7 @@ const DRAW = {
     const folio = String(data.pageNumber);
     ctx.save();
     ctx.textBaseline = "middle";
-    ctx.font = font(numberSize, "mono", "600");
+    ctx.font = font(numberSize, "label", "600");
     ctx.textAlign = "right";
     ctx.fillStyle = SHU;
     ctx.fillText(folio, r.x + r.w, mid + 2 * u);
@@ -891,7 +891,7 @@ const DRAW = {
 
     ctx.textAlign = "left";
     const labelSize = Math.min(16 * u, r.h * 0.25);
-    ctx.font = font(labelSize, "mono", "600");
+    ctx.font = font(labelSize, "label", "600");
     ctx.fillStyle = "#3e3730";
     const labelText = data.label ? `${data.label}  ·  ${data.jp}` : data.jp;
     ctx.fillText(labelText, r.x, r.y + labelSize * 0.9);
@@ -936,7 +936,7 @@ const DRAW = {
     ctx.strokeStyle = INK;
     ctx.lineWidth = 1.6 * u;
     ctx.strokeRect(cx - r.w * 0.44, cy - 24 * u, r.w * 0.88, 48 * u);
-    ctx.font = font(16.5 * u, "mono", "600");
+    ctx.font = font(16.5 * u, "label", "600");
     ctx.fillStyle = INK;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
@@ -1044,7 +1044,7 @@ const DRAW = {
     ctx.textAlign = "left";
     ctx.fillText(data.text, r.x + 30 * u, r.y + r.h / 2 + 1 * u);
     if (data.colophon) {
-      ctx.font = font(14 * u, "mono", "600");
+      ctx.font = font(14 * u, "label", "600");
       ctx.fillStyle = "#3e3730";
       ctx.textAlign = "right";
       ctx.fillText(data.colophon, r.x + r.w - 14 * u, r.y + r.h / 2 + 1 * u);
@@ -1247,7 +1247,7 @@ const DRAW = {
       let sx = lx;
       const sy = r.y + r.h - pad - 22 * u;
       for (const item of data.stack.slice(0, 4)) {
-        ctx.font = font(13 * u, "mono", "600");
+        ctx.font = font(13 * u, "label", "600");
         const estW = ctx.measureText(item).width + 14 * u;
         if (sx + estW > lx + leftW + 4 * u) break;
         const t = monoTag(g, item, sx, sy, 13 * u, {
@@ -1326,7 +1326,7 @@ const DRAW = {
       ctx.moveTo(r.x + pad, ny + 18 * u);
       ctx.lineTo(r.x + r.w - pad, ny + 18 * u);
       ctx.stroke();
-      ctx.font = font(15.5 * u, "mono", "600");
+      ctx.font = font(15.5 * u, "label", "600");
       ctx.fillStyle = "#d4ae58";
       ctx.fillText(i + 1, r.x + pad, ny);
       ctx.font = font(20 * u, "ui", "600");
@@ -1374,7 +1374,7 @@ const DRAW = {
     const tx = sx + s + 18 * u;
     ctx.fillStyle = SHU;
     ctx.textAlign = "left";
-    ctx.font = font(15 * u, "mono", "600");
+    ctx.font = font(15 * u, "label", "600");
     ctx.textBaseline = "alphabetic";
     ctx.fillText(data.label, tx, r.y + r.h * 0.36);
 
@@ -1424,7 +1424,7 @@ const DRAW = {
     ctx.textBaseline = "middle";
     ctx.fillText("完", cx, cy + 2 * u);
 
-    ctx.font = font(15 * u, "mono", "600");
+    ctx.font = font(15 * u, "label", "600");
     ctx.fillStyle = "#3a322b";
     ctx.fillText(`${data.name ?? ""}  ·  Vol. 1`, cx, r.y + r.h - 3 * u);
     ctx.restore();

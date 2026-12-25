@@ -32,11 +32,11 @@ import { leafBackPage, leafFrontPage } from "../content/layout";
 import { portfolio } from "../content/portfolio";
 import { BOOK } from "./metrics";
 import { createLeafGeometry, createPageMaterial, GUTTER_BULGE, Leaf } from "./Leaf";
-import { activateHit, attachTextures, beginDrag, director, dragTo, endDrag, peel, settlePeel, SHELF_SLIDE } from "./director";
+import { activateHit, attachTextures, beginDrag, cardOf, director, dragTo, endDrag, isInking, isTurning, peel, settlePeel, SHELF_SLIDE } from "./director";
 import { sceneParts } from "./registry";
 import { TextureManager } from "../textures/TextureManager";
 import { COVER_WINDOW, renderBackCoverArt, renderCoverArt, renderSpineArt } from "../textures/proceduralArt";
-import { qualitySettings } from "../utils/device";
+import { pageTextureHeight, qualitySettings } from "../utils/device";
 import { sfx } from "../audio/sfx";
 
 const GLOW = new Color(0.14, 0.96, 0.56);
@@ -226,12 +226,13 @@ const createRoundedSpinePlane = () => {
   return g;
 };
 
-const VIDEO_PHASES = new Set([PHASE.CAMERA_DOLLY, PHASE.COVER_INSPECT, PHASE.BOOK_OPEN, PHASE.RETURN_TO_SHELF]);
+// Not while the camera flies: decoding and uploading frames costs the flight its smoothness.
+const VIDEO_PHASES = new Set([PHASE.COVER_INSPECT, PHASE.BOOK_OPEN]);
 
 export function HeroBook() {
   const { gl, camera, raycaster } = useThree();
   const quality = useStore((s) => s.quality);
-  const pageHeight = qualitySettings(quality).pageTexture;
+  const pageHeight = pageTextureHeight(qualitySettings(quality).pageTexture);
 
   const root = useRef();
   const body = useRef();
@@ -261,7 +262,7 @@ export function HeroBook() {
       new TextureManager(book, {
         pageHeight,
         renderer: gl,
-        canWork: () => !useStore.getState().busy && motion.leaves.every((leaf) => leaf.progress < 0.06 || leaf.progress > 0.94)
+        canWork: () => !useStore.getState().busy && !isTurning() && !isInking()
       }),
     [gl] // eslint-disable-line react-hooks/exhaustive-deps
   );
@@ -375,8 +376,9 @@ export function HeroBook() {
     };
     const off = manager.onChange(apply);
     manager.warmPhotos();
-    [0, 1, 2, 3].forEach((page) => manager.renderNow(page));
-    manager.setWindow(useStore.getState().spread);
+    const { spread } = useStore.getState();
+    manager.pagesAround(spread).forEach((page) => manager.renderNow(page)); // behind the loader
+    manager.setWindow(spread);
     apply();
     return () => {
       off();
@@ -394,10 +396,9 @@ export function HeroBook() {
     let texture = null;
     const sync = (phase, lastEvent) => {
       if (!video) return;
-      if (VIDEO_PHASES.has(phase)) {
-        if (phase === PHASE.CAMERA_DOLLY && lastEvent === "SELECT") video.currentTime = 0;
-        video.play().catch(() => {});
-      } else video.pause();
+      if (VIDEO_PHASES.has(phase)) video.play().catch(() => {});
+      else video.pause();
+      if (phase === PHASE.CAMERA_DOLLY && lastEvent === "SELECT") video.currentTime = 0;
     };
     fetch(src, { method: "HEAD" })
       .then((res) => {
@@ -423,9 +424,11 @@ export function HeroBook() {
         texture.minFilter = LinearFilter;
         texture.magFilter = LinearFilter;
         parts.reelUniforms.uVideo.value = texture;
-        video.addEventListener("playing", () => {
+        const showFrame = () => {
+          texture.needsUpdate = true;
           parts.reelUniforms.uHasVideo.value = 1;
-        });
+        };
+        ["loadeddata", "seeked", "playing"].forEach((event) => video.addEventListener(event, showFrame)); // a paused reel still shows its frame
         const { phase, lastEvent } = useStore.getState();
         sync(phase, lastEvent);
       })
@@ -675,6 +678,8 @@ export function HeroBook() {
       pulseSpeed: 3.2,
       highlightKey: null,
       highlightTarget: null,
+      detail: null,
+      lifted: null,
       projected: new Vector3()
     }),
     []
@@ -775,8 +780,20 @@ export function HeroBook() {
       shadowStrength = strength;
       parts.turnShadow.set(edgeAngle < Math.PI / 2 ? -1 : 1, Math.abs(Math.cos(edgeAngle)), strength, 0.04 + 0.22 * Math.sin(theta));
     };
+    // a shut book shows no pages; open, only the top resting leaf of each stack
+    const shut = fc < 0.001 || bc > 0.999;
+    const leftTop = motion.leaves.findIndex((leaf) => leaf.progress < 0.001);
+    const rightTop = motion.leaves.findLastIndex((leaf) => leaf.progress > 0.999);
+    const inked = (page) => (st.reducedMotion ? 1 : motion.inked[page]);
+    parts.frontInner.userData.uniforms.uInked.value.y = inked(0);
+    parts.backInner.userData.uniforms.uInked.value.x = inked(book.pageCount - 1);
+    parts.frontInner.visible = !shut && rightTop < 0;
+    parts.backInner.visible = !shut && leftTop < 0;
     motion.leaves.forEach((leaf, j) => {
+      const resting = leaf.progress < 0.001 || leaf.progress > 0.999;
+      parts.leaves[j].visible = !shut && (!resting || j === leftTop || j === rightTop);
       const u = parts.leaves[j].userData.uniforms;
+      u.uInked.value.set(inked(leafFrontPage(j)), inked(leafBackPage(j)));
       u.uProgress.value = leaf.progress;
       u.uBend.value = leaf.bend;
       u.uPivotZ.value = hingeCentre(j + 1, leaf.progress) + LEAF_T / 2;
@@ -842,7 +859,15 @@ export function HeroBook() {
       parts.seal.material.opacity = Math.min(1, motion.seal * 2);
     }
 
-    const target = st.focusedHit ?? st.hoveredHit;
+    if (st.detail !== frame.detail) {
+      frame.lifted?.set(0, 0, 0, 0);
+      frame.detail = st.detail;
+      const card = st.detail && cardOf(st.detail.item);
+      const face = card && facesForPage(card.page);
+      frame.lifted = face && face.material.userData.uniforms[face.uniform.replace("uHighlight", "uLifted")].value.set(...card.rect);
+    }
+
+    const target = st.detail ? null : st.focusedHit ?? st.hoveredHit;
     if ((target?.key ?? null) !== frame.highlightKey) {
       if (frame.highlightTarget) frame.highlightTarget.material.userData.uniforms[frame.highlightTarget.uniform].value.set(0, 0, 0, 0);
       frame.highlightKey = target?.key ?? null;
@@ -857,6 +882,7 @@ export function HeroBook() {
     motion.highlight += (wanted - motion.highlight) * (1 - Math.exp(-dt * (motion.highlight > 1 ? 4 : 10)));
     parts.allPages.forEach((m) => {
       m.userData.uniforms.uHighlightAmount.value = 0;
+      m.userData.uniforms.uLift.value = motion.lift;
     });
     if (frame.highlightTarget) frame.highlightTarget.material.userData.uniforms.uHighlightAmount.value = motion.highlight;
 

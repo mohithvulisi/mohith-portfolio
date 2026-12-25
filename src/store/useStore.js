@@ -114,13 +114,18 @@ export const motion = {
   frontCover: 0, // 0 = closed over the pages, 1 = open on the right
   backCover: 0, // 0 = lying under the left stack, 1 = swung shut on top
   leaves: Array.from({ length: book.leafCount }, () => ({ progress: 0, bend: 0 })),
+  // How far each page has inked itself in: 0 = bare paper, 1 = finished. Runs once
+  // per page, the first time it is read. An object: GSAP takes arrays as target lists.
+  inked: Object.fromEntries(book.pages.map((_, page) => [page, 0])),
   // The room is rendered once into a texture per context and reprojected.
-  // live = 1 renders it for real (only while the camera flies).
-  room: { live: 0, context: "shelf", blur: 0, dim: 1 },
+  // flight = 1 projects both captures onto the shelf while the camera travels.
+  room: { flight: 0, context: "shelf", blur: 0, dim: 1 },
   lamp: 0, // reading light, 0..1
   glint: -1, // position of the light sweep across the cover foil
   seal: 0, // award seal on the cover: 0 = not stamped yet, 1 = pressed on
+  ink: 0, // the opening: 0 = paper, 1 = ink has bled away to the library
   intro: 1, // 1 = pulled back before the opening push-in
+  lift: 0, // 1 = the open project has left its place on the page bare
   highlight: 0 // eased hover-highlight strength on the page under the pointer
 };
 

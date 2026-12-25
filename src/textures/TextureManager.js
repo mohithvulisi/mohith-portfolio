@@ -1,8 +1,10 @@
-// Sliding-window texture manager. Only spreads n-1, n and n+1 keep full-size
-// page textures; everything else is disposed. Pages render one per idle slot so
-// turning a page never stalls the frame loop.
+// Sliding-window texture manager. As many spreads around the open one as the
+// memory budget allows keep full-size page textures; everything else is
+// disposed. On most screens that is the whole book, inked behind the loader, so
+// turning a page never has to draw anything.
 
 import { CanvasTexture, LinearFilter, LinearMipmapLinearFilter, SRGBColorSpace } from "three";
+import { PAGE_ASPECT } from "../content/layout";
 import { portfolio } from "../content/portfolio";
 import { makeCanvas, preloadImages, renderPage, renderSketchPage, warmPagePhotos, PAPER } from "./pageRenderer";
 
@@ -14,9 +16,11 @@ export const loadFonts = async () => {
   const loads = [
     document.fonts.load('700 64px "Syne"', "DEVELOPER CHRONICLES ABCabc0123"),
     document.fonts.load('800 64px "Syne"', "DEVELOPER CHRONICLES ABCabc0123"),
+    document.fonts.load('700 64px "Unbounded"', "0123456789"),
+    document.fonts.load('800 64px "Unbounded"', "0123456789"),
     document.fonts.load('400 48px "Instrument Serif"', "What am I? Data Analyst"),
-    document.fonts.load('500 24px "IBM Plex Mono"', "VOL. 01 1234567890 FIG."),
-    document.fonts.load('600 24px "IBM Plex Mono"', "VOL. 01 1234567890 FIG."),
+    document.fonts.load('500 24px "Shantell Sans"', "VOL. 01 1234567890 ₹ é"),
+    document.fonts.load('600 24px "Shantell Sans"', "VOL. 01 1234567890 ₹ é"),
     document.fonts.load('400 64px "Dela Gothic One"', JAPANESE_GLYPHS),
     document.fonts.load('400 24px "Zen Kaku Gothic New"', "abc ABC 123"),
     document.fonts.load('500 24px "Zen Kaku Gothic New"', "abc ABC 123"),
@@ -27,6 +31,8 @@ export const loadFonts = async () => {
 };
 
 export const photoSources = () => [...Object.values(portfolio.media?.photos ?? {})];
+
+const PAGE_BUDGET = 132e6; // bytes of page textures, mipmaps included
 
 const idle = (fn) => (window.requestIdleCallback ? window.requestIdleCallback(fn, { timeout: 120 }) : setTimeout(fn, 16));
 
@@ -84,6 +90,10 @@ export class TextureManager {
     return s ? [s.right, s.left] : [];
   }
 
+  isReady(spread) {
+    return this.pagesForSpread(spread).every((page) => this.full.has(page));
+  }
+
   warmPhotos() {
     this.book.pages.forEach((page) => warmPagePhotos(page, this.pageHeight));
   }
@@ -96,15 +106,18 @@ export class TextureManager {
     this.emit(pageIndex);
   }
 
+  // nearest spreads first, next before previous; never fewer than three spreads
+  pagesAround(spread) {
+    const pageBytes = this.pageHeight * this.pageHeight * PAGE_ASPECT * 4 * (4 / 3);
+    const limit = Math.max(6, Math.floor(PAGE_BUDGET / pageBytes));
+    const order = this.pagesForSpread(spread);
+    for (let d = 1; d < this.book.spreadCount; d += 1) order.push(...this.pagesForSpread(spread + d), ...this.pagesForSpread(spread - d));
+    return order.slice(0, limit);
+  }
+
   setWindow(spread) {
-    const wanted = new Set();
-    const order = [];
-    [spread, spread + 1, spread - 1].forEach((s) =>
-      this.pagesForSpread(s).forEach((p) => {
-        wanted.add(p);
-        order.push(p);
-      })
-    );
+    const order = this.pagesAround(spread);
+    const wanted = new Set(order);
     [...this.full.keys()].forEach((pageIndex) => {
       if (!wanted.has(pageIndex)) {
         this.full.get(pageIndex).dispose();
@@ -137,7 +150,7 @@ export class TextureManager {
 
   prepareSketches(pageIndices) {
     pageIndices.forEach((pageIndex) => {
-      if (this.sketches.has(pageIndex) || !this.book.pages[pageIndex]) return;
+      if (this.full.has(pageIndex) || this.sketches.has(pageIndex) || !this.book.pages[pageIndex]) return;
       const texture = toTexture(renderSketchPage(this.book.pages[pageIndex], 384), this.renderer);
       this.renderer?.initTexture?.(texture);
       this.sketches.set(pageIndex, texture);

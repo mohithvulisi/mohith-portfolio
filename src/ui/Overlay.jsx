@@ -1,8 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { book, hitElements, PHASE, useStore } from "../store/useStore";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import gsap from "gsap";
+import { book, hitElements, motion, PHASE, useStore } from "../store/useStore";
 import { activateHit, director, registerVeil } from "../scene/director";
 import { BACK_SEALS } from "../textures/proceduralArt";
 import { portfolio } from "../content/portfolio";
+import { ensoSize, maxDpr, prefersReducedMotion } from "../utils/device";
+import { runEnso } from "./enso";
+import { lift } from "./lift";
+import EnsoWorker from "./enso.worker.js?worker&inline"; // inline: a download could arrive after the main thread is already busy
 
 const Icon = ({ name }) => {
   const paths = {
@@ -24,47 +29,53 @@ const Icon = ({ name }) => {
 const Loader = () => {
   const ready = useStore((s) => s.sceneReady);
   const assets = useStore((s) => s.ready);
-  const progress = useStore((s) => s.loadProgress) * 0.7 + (assets ? 0.2 : 0) + (ready ? 0.1 : 0);
-  const [gone, setGone] = useState(false);
+  const loaded = useStore((s) => s.loadProgress);
+  const [gone, setGone] = useState(ready); // back from Quick view: already open
+  const [side] = useState(() => ensoSize(window.innerWidth, window.innerHeight));
+  const host = useRef();
+  const setTarget = useRef();
+
+  useEffect(() => {
+    if (gone) return undefined;
+    const canvas = document.createElement("canvas"); // made here: a canvas can be handed to a worker only once
+    canvas.width = canvas.height = Math.round(side * maxDpr());
+    host.current.append(canvas);
+    const still = prefersReducedMotion();
+    let worker;
+    if (canvas.transferControlToOffscreen) {
+      worker = new EnsoWorker();
+      const offscreen = canvas.transferControlToOffscreen();
+      worker.postMessage({ canvas: offscreen, still }, [offscreen]);
+      setTarget.current = (target) => worker.postMessage({ target });
+    } else setTarget.current = runEnso(canvas, still);
+    return () => {
+      worker?.terminate();
+      canvas.remove();
+    };
+  }, [gone, side]);
+
+  useEffect(() => {
+    if (!gone) setTarget.current(ready ? 1 : 0.2 + loaded * 0.7);
+  }, [gone, ready, loaded]);
+
   useEffect(() => {
     if (!ready) return undefined;
-    const id = setTimeout(() => setGone(true), 850);
+    const id = setTimeout(() => setGone(true), 2000);
     return () => clearTimeout(id);
   }, [ready]);
+
   if (gone) return null;
-  const pct = Math.min(100, Math.round(progress * 100));
+  const pct = Math.round((loaded * 0.7 + (assets ? 0.2 : 0) + (ready ? 0.1 : 0)) * 100);
   return (
-    <div className={`loader ${ready ? "loader--done" : ""}`}>
-      <div className="loader__marks" aria-hidden="true">
-        <span />
-        <span />
-        <span />
-        <span />
+    <div className={`loader ${ready ? "loader--open" : ""}`} style={{ "--enso": `${side}px` }}>
+      <div ref={host} className="loader__enso" aria-hidden="true" />
+      <div className="loader__text">
+        <p className="loader__title">Developer Chronicles</p>
+        <p className="loader__label" role="status">Inking the pages, {pct}%</p>
+        <button type="button" className="text-link" onClick={() => useStore.setState({ plain: true })}>
+          Skip to Quick view
+        </button>
       </div>
-      <p className="loader__eyebrow">Developer Chronicles</p>
-      <svg viewBox="0 0 200 200" className="loader__enso" aria-hidden="true">
-        <defs>
-          <filter id="brush">
-            <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" result="n" />
-            <feDisplacementMap in="SourceGraphic" in2="n" scale="4" />
-          </filter>
-        </defs>
-        <path
-          d="M100 22c44 0 78 34 78 78s-34 78-78 78-78-34-78-78c0-30 16-55 40-68"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="11"
-          strokeLinecap="round"
-          filter="url(#brush)"
-        />
-      </svg>
-      <p className="loader__label" role="status">Inking the pages, {pct}%</p>
-      <span className="loader__bar" aria-hidden="true">
-        <span style={{ transform: `scaleX(${Math.max(0.06, progress)})` }} />
-      </span>
-      <button type="button" className="text-link" onClick={() => useStore.setState({ plain: true })}>
-        Skip to Quick view
-      </button>
     </div>
   );
 };
@@ -155,95 +166,126 @@ const ALL_PROJECTS = portfolio.years.flatMap((year) => year.projects.map((item) 
 const DetailModal = () => {
   const detail = useStore((s) => s.detail);
   const dialog = useRef();
+  const panel = useRef();
   const closeRef = useRef();
-  useEffect(() => {
+  const opening = useRef(null); // the running lift, or the fade when browsing
+  const closing = useRef(false);
+  useLayoutEffect(() => {
     if (!detail) return;
-    if (!dialog.current.open) dialog.current.showModal();
+    const first = !dialog.current.open;
+    if (first) dialog.current.showModal();
     closeRef.current.focus();
+    opening.current?.progress(1);
+    opening.current = null;
+    if (useStore.getState().reducedMotion) return;
+    const tl = first && lift(dialog.current, panel.current, detail.item);
+    opening.current = tl || gsap.from(panel.current, { opacity: 0, y: 12, duration: 0.24, ease: "power2.out", clearProps: "all" });
+    // opening a dialog is a slow frame: let it pass, or it swallows the lift-off
+    if (tl) requestAnimationFrame(() => requestAnimationFrame(() => opening.current === tl && !closing.current && tl.play()));
   }, [detail]);
   if (!detail) return null;
   const { item, year } = detail;
   const title = item.title ?? item.name; // hackathons have a name, projects a title
-  const close = () => dialog.current.close();
+  const close = () => {
+    if (closing.current) return;
+    if (useStore.getState().reducedMotion) return dialog.current.close();
+    closing.current = true;
+    const done = () => dialog.current?.close();
+    const lifting = opening.current?.getChildren && opening.current.progress() < 1 && opening.current;
+    const tl = lifting || lift(dialog.current, panel.current, item)?.progress(1, true);
+    if (tl?.time() === 0) return done(); // closed before it left the page
+    opening.current = tl
+      ? tl.timeScale(1.8).eventCallback("onReverseComplete", done).reverse()
+      : gsap.to(dialog.current, { opacity: 0, duration: 0.2, onComplete: done }); // browsed to a project printed on other pages
+  };
+  const closed = () => {
+    opening.current?.kill();
+    opening.current = null;
+    closing.current = false;
+    motion.lift = 0;
+    useStore.setState({ detail: null });
+  };
   const repo = item.repoUrl ?? portfolio.links.github;
   const index = ALL_PROJECTS.findIndex((p) => p.item === item);
   const go = (offset) => {
     const target = index >= 0 && ALL_PROJECTS[index + offset];
-    if (target) useStore.setState({ detail: target });
+    if (target && !closing.current) useStore.setState({ detail: target });
   };
   return (
-    <dialog ref={dialog} className="modal" aria-labelledby="detail-title" onClick={close} onClose={() => useStore.setState({ detail: null })}>
-      <article
-        key={title}
-        className="modal__panel modal__panel--manga detail"
-        onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => {
-          if (e.key === "ArrowLeft") go(1);
-          if (e.key === "ArrowRight") go(-1);
-        }}
-      >
-        <div className="detail__topbar">
-          <span className="detail__meta">
-            {year ?? "Hackathon"}
-          </span>
-          <button ref={closeRef} type="button" className="detail__close" onClick={close} aria-label="Close details">
-            <kbd>Esc</kbd>
-            <Icon name="close" />
-          </button>
-        </div>
-
-        <h2 id="detail-title" className="detail__title">
-          {title}
-        </h2>
-        {item.note && <p className="detail__note">{item.note}</p>}
-
-        {item.description && <p className="detail__body">{item.description}</p>}
-
-        {item.stack?.length > 0 && (
-          <div className="detail__section">
-            <span className="detail__section-label">Built with</span>
-            <ul className="detail__stack" aria-label="Stack">
-              {item.stack.map((s) => (
-                <li key={s}>{s}</li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        {item.images?.length > 0 && (
-          <div className="detail__images">
-            {item.images.map((src) => (
-              <img key={src} src={src} alt={`${title} ${item.title ? "screenshot" : "team photo"}`} loading="lazy" />
-            ))}
-          </div>
-        )}
-
-        <div className="detail__links">
-          <a className="seal-link" href={repo} target="_blank" rel="noopener noreferrer">
-            <span aria-hidden="true">開拓</span>
-            {item.repoUrl ? "Open repository" : "Open GitHub"}
-          </a>
-          {item.liveUrl && (
-            <a className="seal-link seal-link--ghost" href={item.liveUrl} target="_blank" rel="noopener noreferrer">
-              Open live project ↗
-            </a>
-          )}
-        </div>
-
-        {index >= 0 && ALL_PROJECTS.length > 1 && (
-          <nav className="detail__browse" aria-label="Other projects">
-            <button type="button" className="detail__nav-btn" onClick={() => go(1)} disabled={index >= ALL_PROJECTS.length - 1}>
-              ← Next project
-            </button>
-            <span className="detail__count">
-              {index + 1} of {ALL_PROJECTS.length}
+    <dialog ref={dialog} className="modal" aria-labelledby="detail-title" onClick={close} onCancel={(e) => (e.preventDefault(), close())} onClose={closed}>
+      <div key={title} ref={panel} className="lift">
+        <article
+          className="modal__panel modal__panel--manga detail"
+          onClick={(e) => e.stopPropagation()}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowLeft") go(1);
+            if (e.key === "ArrowRight") go(-1);
+          }}
+        >
+          <div className="detail__topbar">
+            <span className="detail__meta">
+              {year ?? "Hackathon"}
             </span>
-            <button type="button" className="detail__nav-btn" onClick={() => go(-1)} disabled={index <= 0}>
-              Previous project →
+            <button ref={closeRef} type="button" className="detail__close" onClick={close} aria-label="Close details">
+              <kbd>Esc</kbd>
+              <Icon name="close" />
             </button>
-          </nav>
-        )}
-      </article>
+          </div>
+
+          <h2 id="detail-title" className="detail__title">
+            {title}
+          </h2>
+          {item.note && <p className="detail__note">{item.note}</p>}
+
+          {item.description && <p className="detail__body">{item.description}</p>}
+
+          {item.stack?.length > 0 && (
+            <div className="detail__section">
+              <span className="detail__section-label">Built with</span>
+              <ul className="detail__stack" aria-label="Stack">
+                {item.stack.map((s) => (
+                  <li key={s}>{s}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {item.images?.length > 0 && (
+            <div className="detail__images">
+              {item.images.map((src) => (
+                <img key={src} src={src} alt={`${title} ${item.title ? "screenshot" : "team photo"}`} loading="lazy" />
+              ))}
+            </div>
+          )}
+
+          <div className="detail__links">
+            <a className="seal-link" href={repo} target="_blank" rel="noopener noreferrer">
+              <span aria-hidden="true">開拓</span>
+              {item.repoUrl ? "Open repository" : "Open GitHub"}
+            </a>
+            {item.liveUrl && (
+              <a className="seal-link seal-link--ghost" href={item.liveUrl} target="_blank" rel="noopener noreferrer">
+                Open live project ↗
+              </a>
+            )}
+          </div>
+
+          {index >= 0 && ALL_PROJECTS.length > 1 && (
+            <nav className="detail__browse" aria-label="Other projects">
+              <button type="button" className="detail__nav-btn" onClick={() => go(1)} disabled={index >= ALL_PROJECTS.length - 1}>
+                ← Next project
+              </button>
+              <span className="detail__count">
+                {index + 1} of {ALL_PROJECTS.length}
+              </span>
+              <button type="button" className="detail__nav-btn" onClick={() => go(-1)} disabled={index <= 0}>
+                Previous project →
+              </button>
+            </nav>
+          )}
+        </article>
+        <canvas className="lift__card" aria-hidden="true" />
+      </div>
     </dialog>
   );
 };
@@ -482,9 +524,10 @@ const PhaseAnnouncer = () => {
 
 export function Overlay() {
   const veil = useRef();
+  const opened = useStore((st) => st.sceneReady);
   useEffect(() => registerVeil(veil.current), []);
   return (
-    <div className="overlay">
+    <div className={`overlay ${opened ? "" : "overlay--inking"}`}>
       <div className="vignette" aria-hidden="true" />
       <div className="grain" aria-hidden="true" />
       <div ref={veil} className="veil" aria-hidden="true" />
