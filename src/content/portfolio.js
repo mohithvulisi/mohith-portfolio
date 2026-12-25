@@ -4,7 +4,11 @@
 //  re-paginates itself: table of contents, page count and textures all follow.
 //
 //  Optional fields you may add to any project / hackathon / certificate:
-//    description, stack: [], repoUrl, liveUrl, images: [], certificateUrl, figure
+//    description, stack: [], repoUrl, liveUrl, images: [], certificateUrl
+//    line      the one sentence printed on the page (description is for the detail view)
+//    crop      { src, focus: [x, y], zoom } what is printed: a part of the first image, or of src
+//    featured  gives the project a page of its own
+//    story     { intro, art, beats: [{ time, text, art }] } gives it a full spread
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const portfolio = {
@@ -31,8 +35,9 @@ export const portfolio = {
         {
           title: "IRIS-AI",
           note: "My first AI bot",
-          figure: "iris",
           category: "AI & Systems",
+          line: "A chatbot that remembers the conversation, reads PDFs and streams its answers.",
+          crop: { src: "/assets/projects/iris-welcome.webp", focus: [0.605, 0.5], zoom: 1.9 },
           description: "Multi-turn conversational agent built in Python with persistent JSON context state, intent routing, and streamed LLM responses.",
           stack: ["Python", "NLP", "LLM APIs", "JSON State"],
           repoUrl: "https://github.com/mohithvulisi/IRIS-AI",
@@ -44,8 +49,9 @@ export const portfolio = {
         {
           title: "Resume Analyser",
           note: "FastAPI & Llama-3.3",
-          figure: "resume",
           category: "AI & Systems",
+          line: "Upload a résumé and a job, and it scores how well they match.",
+          crop: { focus: [0.5, 0.51], zoom: 2.2 },
           description: "FastAPI service that extracts PDF resume structure with PyPDF and scores role alignment against job specs using Llama-3.3 and LangChain.",
           stack: ["FastAPI", "Groq Llama-3.3", "LangChain", "PyPDF"],
           repoUrl: "https://github.com/mohithvulisi/resume-analyzer",
@@ -57,11 +63,20 @@ export const portfolio = {
         {
           title: "Room Sync App",
           note: "WebRTC Audio Sync",
-          figure: "roomsync",
           category: "Systems & Realtime",
-          description: "Cross-device synchronized audio rooms over WebRTC data channels with peer chunk streaming and sub-100ms clock drift correction.",
+          line: "The same song, on every phone in the room.",
+          description: "Plays the same song on every phone in the room. One person hosts, everyone else joins with a code or a QR scan, and the devices talk to each other directly over WebRTC.",
           stack: ["WebRTC", "Node.js", "Capacitor", "P2P Audio"],
           repoUrl: "https://github.com/mohithvulisi/room-sync-app",
+          story: {
+            intro: "April 2026. One person hosts, everyone joins with a code, and the same song plays on every phone.",
+            art: "phones",
+            beats: [
+              { art: "stuck", text: "YouTube links worked. My own MP3s didn't. The app sent the whole song as one message, and the connection gave up." },
+              { art: "pieces", time: "6 April, 10:30 pm", text: "So I cut the song into 16 KB pieces, sent them one by one, and let every phone put them back together." },
+              { art: "inline", text: "Once a second, the host says where the song is. Any phone more than a second and a half off jumps back in line." }
+            ]
+          },
           images: [
             "/assets/projects/roomsync-player.webp",
             "/assets/projects/roomsync-landing.webp"
@@ -70,8 +85,8 @@ export const portfolio = {
         {
           title: "Treeman",
           note: "Ignitia Showcase",
-          figure: "treeman",
           category: "Full-Stack & AI",
+          line: "A job portal for differently-abled people, shown at Ignitia Tech Fest.",
           description: "Accessible job-matching and professional networking portal built with React, Node.js, and Gemini AI for MLRIT Ignitia.",
           stack: ["Google Gemini API", "React", "Node.js", "AI Studio"],
           repoUrl: "https://github.com/mohithvulisi/treeman-ignitia"
@@ -85,8 +100,10 @@ export const portfolio = {
         {
           title: "Kavach",
           note: "2nd place, ZENITH '26",
-          figure: "kavach",
           category: "Data & Security",
+          line: "One question, three people, three different answers. It hides personal data in a bank's database by who is asking.",
+          crop: { focus: [0.36, 0.42], zoom: 1.04 },
+          featured: true,
           description: "Role-based data masking proxy for banks, built by a team of four. It finds personal data on its own and masks every answer by role. I worked on the web console's design and frontend, and on testing the masking.",
           stack: ["Python", "FastAPI", "React", "TypeScript", "PostgreSQL", "MySQL"],
           repoUrl: "https://github.com/mohithvulisi/kavach",
@@ -98,8 +115,9 @@ export const portfolio = {
         {
           title: "Student Performance Dashboard",
           note: "STAR98 Dataset EDA",
-          figure: "star98",
           category: "Data & ML",
+          line: "What moves test scores in 300+ California school districts, in charts you can filter.",
+          crop: { focus: [0.57, 0.5], zoom: 1.5 },
           description: "Streamlit app for exploring California STAR98 data: pupil-teacher ratios, funding variance, and cohort outcomes across 300+ districts.",
           stack: ["Python", "Pandas", "Plotly", "Streamlit"],
           repoUrl: "https://github.com/mohithvulisi/star98-student-performance-dashboard",
@@ -111,8 +129,9 @@ export const portfolio = {
         {
           title: "Placement Analysis Dashboard",
           note: "SQL Query Lab",
-          figure: "placement",
           category: "Data & ML",
+          line: "Who gets placed, and why. Includes a page where you can write your own SQL.",
+          crop: { src: "/assets/projects/placement-sql-lab.webp", focus: [0.45, 0.6], zoom: 1.5 },
           description: "Placement data dashboard built with SQLite and Streamlit, with a SQL query page for exploring branch trends and offer distributions.",
           stack: ["Python", "SQL", "Streamlit", "SQLite", "Plotly"],
           repoUrl: "https://github.com/mohithvulisi/placement-analytics-dashboard",
@@ -125,8 +144,9 @@ export const portfolio = {
         {
           title: "Score Predictor",
           note: "Deployed ML Web App",
-          figure: "predictor",
           category: "Data & ML",
+          line: "Guesses an exam score from study hours and attendance.",
+          crop: { src: "/assets/projects/predictor-features.webp", focus: [0.62, 0.74], zoom: 1.4 },
           description: "Live Scikit-Learn multivariate regression app estimating exam outcomes from study hours and attendance logs.",
           stack: ["Scikit-Learn", "Streamlit", "Pandas", "NumPy"],
           repoUrl: "https://github.com/mohithvulisi/student-score-predictor",
@@ -139,8 +159,9 @@ export const portfolio = {
         {
           title: "Zoet-Plus",
           note: "WebRTC Video Rooms",
-          figure: "zoet",
           category: "Systems & Realtime",
+          line: "Video study rooms that notice when you look away.",
+          crop: { src: "/assets/projects/zoet-landing.webp", focus: [0.33, 0.33], zoom: 1.65 },
           description: "Virtual study rooms pairing Streamlit WebRTC video streams, PostgreSQL persistence, and OpenCV gaze-focus tracking.",
           stack: ["Streamlit", "WebRTC", "PostgreSQL", "SQLAlchemy", "OpenCV"],
           repoUrl: "https://github.com/mohithvulisi/zoet-plus",
@@ -152,8 +173,9 @@ export const portfolio = {
         {
           title: "IoT Tracker",
           note: "Hardware Scroll Teardown",
-          figure: "iot",
           category: "Interfaces",
+          line: "A location tracker that comes apart as you scroll.",
+          crop: { focus: [0.47, 0.62], zoom: 1.2 },
           description: "A location tracker that comes apart as you scroll, drawn with HTML5 Canvas image sequences.",
           stack: ["JavaScript", "HTML5 Canvas", "CSS3", "Scroll FX"],
           repoUrl: "https://github.com/mohithvulisi/lot-tracker",
@@ -165,12 +187,22 @@ export const portfolio = {
         },
         {
           title: "Chimtu",
-          note: "3D Voxel Desktop Pet",
-          figure: "chimtu",
+          note: "3D desktop pet",
           category: "Interfaces",
-          description: "Always-on-top 3D voxel desktop pet built with Electron and Three.js that obeys gravity, climbs windows, and cycles gym animations locally.",
+          line: "A gym bro who lives on my desktop.",
+          description: "A 3D desktop pet built with Electron and Three.js. He stays on top of your screen, obeys gravity, climbs your open windows and works out. Everything runs on your own computer.",
           stack: ["Electron", "Three.js", "WebGL", "Node.js"],
           repoUrl: "https://github.com/mohithvulisi/chimtu",
+          story: {
+            intro: "He started at a Codex workshop in the Sattva building, HITEC City: a gym bro who lives on my desktop.",
+            art: "chimtu-lift",
+            beats: [
+              { art: "chimtu-drop", time: "Sunday, 11:50 pm", text: "That night I gave him gravity. Pick him up, let go, and he lands with a thud." },
+              { art: "chimtu-climb", text: "He finds my open windows and climbs them. After a few seconds up there, he jumps off." },
+              { art: "clutter", time: "Monday, 1:02 pm", text: "Then I got carried away. Timers, tasks, notes, a dashboard, an AI agent." },
+              { art: "chimtu-sit", time: "Monday, 1:35 pm", text: "33 minutes later I took it all out. 8,508 lines, gone. Only the pet stayed." }
+            ]
+          },
           images: [
             "/assets/projects/chimtu-desktop-menu.webp",
             "/assets/projects/chimtu-states.webp"
@@ -183,6 +215,8 @@ export const portfolio = {
     {
       name: "ZENITH '26",
       note: "2nd place, ₹75,000 · National level",
+      badge: "2nd",
+      line: "Four of us, 36 hours, 350 teams. We took second place and ₹75,000.",
       description: "A 36-hour national-level hackathon at MLRIT that drew 350 teams from 144 colleges. Our team of four took second place and ₹75,000 with Kavach, a data masking proxy for banks. Photo: Namasthe Telangana, 20 December 2026.",
       repoUrl: "https://github.com/mohithvulisi/kavach",
       images: ["/assets/hackathons/zenith-2026.webp"]

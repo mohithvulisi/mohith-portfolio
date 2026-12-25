@@ -4,6 +4,7 @@ import { KawaseBlurPass, KernelSize } from "postprocessing";
 import {
   AlwaysDepth,
   DepthTexture,
+  DoubleSide,
   HalfFloatType,
   LinearFilter,
   Matrix4,
@@ -78,15 +79,13 @@ const BACKDROP_FRAGMENT = /* glsl */ `
 // In flight the shelf's real geometry is drawn, unlit: each surface looks itself
 // up in whichever capture can see it. Exact outlines and parallax, no lighting.
 const FLIGHT_VERTEX = /* glsl */ `
+  invariant gl_Position;
   varying vec3 vWorld;
+  varying vec3 vFacing;
   void main() {
-    vec4 world = vec4(position, 1.0);
-    #ifdef USE_INSTANCING
-      world = instanceMatrix * world;
-    #endif
-    world = modelMatrix * world;
-    vWorld = world.xyz;
-    gl_Position = projectionMatrix * viewMatrix * world;
+    vWorld = position;
+    vFacing = normal;
+    gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
   }
 `;
 
@@ -96,33 +95,37 @@ const FLIGHT_FRAGMENT = /* glsl */ `
   uniform sampler2D uShelf;
   uniform sampler2D uShelfDepth;
   uniform mat4 uShelfViewProj;
+  uniform vec3 uShelfEye;
   uniform sampler2D uNear;
   uniform sampler2D uNearDepth;
   uniform mat4 uNearViewProj;
+  uniform vec3 uNearEye;
   uniform float uNearMix; // 0 = prefer the shelf capture, 1 = prefer the near one
   uniform float uDim;
   varying vec3 vWorld;
+  varying vec3 vFacing;
 
   // rgb: captured colour, a: how surely this very surface is what was captured
-  vec4 look(mat4 viewProj, sampler2D colorMap, sampler2D depthMap) {
+  vec4 look(mat4 viewProj, vec3 eye, sampler2D colorMap, sampler2D depthMap) {
     vec4 clip = viewProj * vec4(vWorld, 1.0);
     vec2 uv = clip.xy / clip.w * 0.5 + 0.5;
     vec2 border = smoothstep(vec2(0.0), vec2(0.04), uv) * smoothstep(vec2(0.0), vec2(0.04), 1.0 - uv);
     uv = clamp(uv, 0.0005, 0.9995);
     float captured = NEAR * FAR / (FAR - texture2D(depthMap, uv).r * (FAR - NEAR)); // depth buffer to distance
-    return vec4(texture2D(colorMap, uv).rgb, border.x * border.y * (1.0 - smoothstep(0.03, 0.09, clip.w - captured)));
+    // a surface turned away from the capture would pick up what is in front of it, like a cover its own spine
+    float facing = smoothstep(0.0, 0.1, dot(normalize(vFacing) * (gl_FrontFacing ? 1.0 : -1.0), normalize(eye - vWorld)));
+    return vec4(texture2D(colorMap, uv).rgb, border.x * border.y * facing * (1.0 - smoothstep(0.03, 0.09, clip.w - captured)));
   }
 
   void main() {
-    vec4 shelf = vec4(0.0);
-    vec4 near = vec4(0.0);
-    if (uNearMix < 1.0) shelf = look(uShelfViewProj, uShelf, uShelfDepth);
-    if (uNearMix > 0.0) near = look(uNearViewProj, uNear, uNearDepth);
-    shelf.a *= 1.0 - uNearMix;
-    near.a *= uNearMix;
-    // surfaces neither capture saw are deep between the books: a dim guess
-    float unseen = 0.01;
-    vec3 color = (shelf.rgb * shelf.a + near.rgb * near.a + mix(shelf.rgb, near.rgb, uNearMix) * 0.08 * unseen) / (shelf.a + near.a + unseen);
+    vec4 shelf = look(uShelfViewProj, uShelfEye, uShelf, uShelfDepth);
+    vec4 near = look(uNearViewProj, uNearEye, uNear, uNearDepth);
+    // never quite zero, so a surface only one of them saw is still drawn from that one
+    shelf.a *= max(1.0 - uNearMix, 0.002);
+    near.a *= max(uNearMix, 0.002);
+    // surfaces neither capture saw are deep between the books: shadow
+    float unseen = 0.0001;
+    vec3 color = (shelf.rgb * shelf.a + near.rgb * near.a + vec3(0.008, 0.005, 0.003) * unseen) / (shelf.a + near.a + unseen);
     gl_FragColor = vec4(color * uDim, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -269,23 +272,29 @@ export function Effects() {
     const backdrop = fullScreenQuad(uniforms, BACKDROP_FRAGMENT);
     backdrop.renderOrder = -1000;
     backdrop.visible = false;
+    // Depth alone first, so the lookups run once per pixel instead of once per layer of books.
+    // Made before `flight`: three draws materials of one mesh in the order they were created.
+    const solid = new ShaderMaterial({ side: DoubleSide, colorWrite: false, vertexShader: FLIGHT_VERTEX, fragmentShader: "void main() {}" });
     const flight = new ShaderMaterial({
       uniforms: {
         uShelf: { value: null },
         uShelfDepth: { value: null },
         uShelfViewProj: { value: new Matrix4() },
+        uShelfEye: { value: new Vector3() },
         uNear: { value: null },
         uNearDepth: { value: null },
         uNearViewProj: { value: new Matrix4() },
+        uNearEye: { value: new Vector3() },
         uNearMix: { value: 0 },
         uDim: { value: 1 }
       },
       vertexShader: FLIGHT_VERTEX,
-      fragmentShader: FLIGHT_FRAGMENT
+      fragmentShader: FLIGHT_FRAGMENT,
+      side: DoubleSide
     });
     const copy = fullScreenQuad({ uColor: { value: null }, uDepth: { value: null } }, COPY_FRAGMENT);
     const blur = new KawaseBlurPass({ kernelSize: KernelSize.HUGE, resolutionScale: 0.25 });
-    return { uniforms, backdrop, flight, copy, blur, ink: createInk(), contexts: { shelf: createContext(false), near: createContext(true) } };
+    return { uniforms, backdrop, solid, flight, copy, blur, ink: createInk(), contexts: { shelf: createContext(false), near: createContext(true) } };
   }, []);
 
   useEffect(() => {
@@ -350,17 +359,14 @@ export function Effects() {
       }
     }
 
-    const { room, hero, dust, halo, glowLight } = sceneParts;
+    const { room, hero, dust, halo } = sceneParts;
     const visibility = [room?.visible, hero?.visible, dust?.visible, halo?.visible];
-    const glowIntensity = glowLight?.intensity ?? 0;
     if (room) room.visible = true;
     if (hero) hero.visible = false;
     if (dust) dust.visible = false;
     if (halo) halo.visible = false;
-    if (glowLight) glowLight.intensity = name === "shelf" ? 1.6 : 0;
     pipeline.backdrop.visible = false;
 
-    gl.shadowMap.needsUpdate = true;
     // Multisampled for smooth edges, then copied out so the large multisampled
     // buffers can be freed straight away.
     const smooth = captureTarget(w, h, w * h > 4e6 ? 2 : 4);
@@ -382,13 +388,13 @@ export function Effects() {
     [room, hero, dust, halo].forEach((part, i) => {
       if (part) part.visible = visibility[i];
     });
-    if (glowLight) glowLight.intensity = glowIntensity;
     ctx.viewProj.multiplyMatrices(ctx.camera.projectionMatrix, ctx.camera.matrixWorldInverse);
     const u = pipeline.flight.uniforms;
     const prefix = name === "shelf" ? "uShelf" : "uNear";
     u[prefix].value = ctx.target.texture;
     u[`${prefix}Depth`].value = ctx.target.depthTexture;
     u[`${prefix}ViewProj`].value.copy(ctx.viewProj);
+    u[`${prefix}Eye`].value.copy(ctx.camera.position);
     ctx.valid = true;
   };
 
@@ -396,12 +402,9 @@ export function Effects() {
   const dressForFlight = (room, on) => {
     if (on === Boolean(room.userData.inFlight)) return;
     room.userData.inFlight = on;
-    room.traverse((mesh) => {
-      if (!mesh.isMesh) return;
-      mesh.userData.own ??= mesh.material;
-      if (mesh.userData.own.transparent) mesh.visible = !on; // light shaft and contact shadows are in the captures already
-      else mesh.material = on ? pipeline.flight : mesh.userData.own;
-    });
+    room.userData.own ??= room.material;
+    if (!room.geometry.groups.length) [0, 1].forEach((i) => room.geometry.addGroup(0, Infinity, i));
+    room.material = on ? [pipeline.solid, pipeline.flight] : room.userData.own;
   };
 
   useFrame(() => {
@@ -410,15 +413,26 @@ export function Effects() {
     const { room } = sceneParts;
     if (!room) return gl.render(scene, camera);
 
-    // first captures wait a few frames so contact shadows and the environment exist
-    if (s.needsCapture && s.frames > 3) {
+    // The library's shader takes a moment to build: let the driver do it in the
+    // background, for the kind of target the captures use, while the pictures load.
+    if (!s.compiling) {
+      s.compiling = true;
+      const like = new WebGLRenderTarget(1, 1, { type: HalfFloatType });
+      gl.setRenderTarget(like);
+      gl.compileAsync(room, camera, scene).then(() => {
+        s.compiled = true;
+        like.dispose();
+      });
+      gl.setRenderTarget(null);
+    }
+
+    if (s.needsCapture && s.compiled && room.userData.painted) {
       dressForFlight(room, false);
       captureContext("shelf");
       captureContext("near");
       s.needsCapture = false;
       if (!useStore.getState().sceneReady) {
-        gl.compile(scene, camera);
-        dressForFlight(room, true); // and the flight shader, so the first pull-out does not hitch
+        dressForFlight(room, true); // the flight shader too, so the first pull-out does not hitch
         gl.compile(scene, camera);
         dressForFlight(room, false);
         setTimeout(() => useStore.setState({ sceneReady: true }), 60);
@@ -437,8 +451,8 @@ export function Effects() {
     const ctx = pipeline.contexts[r.context];
     const inFlight = r.flight === 1 && ctx.valid;
     dressForFlight(room, inFlight);
-    room.visible = inFlight || !ctx.valid;
-    pipeline.backdrop.visible = !room.visible;
+    room.visible = inFlight;
+    pipeline.backdrop.visible = !inFlight && ctx.valid;
     if (inFlight) {
       const u = pipeline.flight.uniforms;
       // the camera's own progress (0 = shelf, 1 = near) sets the blend

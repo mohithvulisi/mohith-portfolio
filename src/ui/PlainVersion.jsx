@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { portfolio } from "../content/portfolio";
 import { useStore } from "../store/useStore";
+import { Story } from "./Story";
 
 const external = { target: "_blank", rel: "noopener noreferrer" };
 
@@ -13,7 +14,11 @@ export function PlainVersion({ canReturn = true }) {
   useEffect(() => heading.current?.focus(), []);
 
   const allProjects = useMemo(
-    () => [...p.years].reverse().flatMap((year) => year.projects.map((proj) => ({ ...proj, year: year.label }))),
+    () =>
+      [...p.years]
+        .reverse()
+        .flatMap((year) => year.projects.map((proj) => ({ ...proj, year: year.label })))
+        .sort((a, b) => Boolean(b.story) - Boolean(a.story)), // the two with a story lead
     [p.years]
   );
 
@@ -113,7 +118,7 @@ export function PlainVersion({ canReturn = true }) {
 
           <div className="plain__grid">
             {visibleProjects.map((project, idx) => (
-              <article key={project.title} className="plain__card">
+              <article key={project.title} className={`plain__card ${project.story ? "plain__card--story" : ""}`}>
                 {project.images?.[0] && <img className="plain__card-shot" src={project.images[0]} alt={`${project.title} screenshot`} loading="lazy" />}
                 <div className="plain__card-top">
                   <span className="plain__card-idx">{idx + 1}</span>
@@ -126,6 +131,7 @@ export function PlainVersion({ canReturn = true }) {
                 </h3>
                 {project.note && <p className="plain__card-note">{project.note}</p>}
                 {project.description && <p className="plain__card-desc">{project.description}</p>}
+                {project.story && <Story story={project.story} />}
                 {project.stack?.length > 0 && (
                   <ul className="plain__stack">
                     {project.stack.map((tech) => (

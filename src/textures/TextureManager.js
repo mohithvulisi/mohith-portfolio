@@ -6,10 +6,11 @@
 import { CanvasTexture, LinearFilter, LinearMipmapLinearFilter, SRGBColorSpace } from "three";
 import { PAGE_ASPECT } from "../content/layout";
 import { portfolio } from "../content/portfolio";
-import { makeCanvas, preloadImages, renderPage, renderSketchPage, warmPagePhotos, PAPER } from "./pageRenderer";
+import { makeCanvas, preloadImages, renderPage, renderSketchPage, PAPER } from "./pageRenderer";
 
 const JAPANESE_GLYPHS =
-  "目次続く開拓接続挑戦伝令修了完第一二三四五六七八九十零章年目序次巻予告連絡先電話ハッカソンクロニクル開発者ゴ";
+  "目次続く開拓接続挑戦伝令修了完第一二三四五六七八九十零章年目序次巻予告連絡先電話ハッカソンクロニクル開発者ゴ" +
+  "夜汽車海図回路雨音星庭言葉風町の"; // the last row is on the library's spines
 
 export const loadFonts = async () => {
   if (!document.fonts?.load) return;
@@ -30,7 +31,19 @@ export const loadFonts = async () => {
   await Promise.race([Promise.allSettled(loads), new Promise((resolve) => setTimeout(resolve, 3500))]);
 };
 
-export const photoSources = () => [...Object.values(portfolio.media?.photos ?? {})];
+const STORY_ART = ["lift", "drop", "climb", "sit"].map((pose) => `/assets/story/chimtu-${pose}.webp`);
+
+export const LIBRARY_LIGHT = "/assets/library-light.webp";
+
+// every picture the pages print
+export const photoSources = () => [
+  ...new Set([
+    ...Object.values(portfolio.media?.photos ?? {}),
+    ...portfolio.certificates.map((c) => c.image),
+    ...portfolio.years.flatMap((year) => year.projects.flatMap((p) => [p.crop?.src ?? p.images?.[0], p.featured && p.images?.[1]])),
+    ...STORY_ART
+  ])
+].filter(Boolean);
 
 const PAGE_BUDGET = 132e6; // bytes of page textures, mipmaps included
 
@@ -92,10 +105,6 @@ export class TextureManager {
 
   isReady(spread) {
     return this.pagesForSpread(spread).every((page) => this.full.has(page));
-  }
-
-  warmPhotos() {
-    this.book.pages.forEach((page) => warmPagePhotos(page, this.pageHeight));
   }
 
   renderNow(pageIndex) {
@@ -189,7 +198,7 @@ export class TextureManager {
 }
 
 export const preloadAssets = async (onProgress) => {
-  const steps = [loadFonts(), preloadImages(photoSources())];
+  const steps = [loadFonts(), preloadImages([...photoSources(), LIBRARY_LIGHT])];
   let done = 0;
   await Promise.all(
     steps.map((p) =>

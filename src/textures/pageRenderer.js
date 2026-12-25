@@ -134,16 +134,6 @@ export const inkRect = (g, x, y, w, h, width = 3.0, color = INK) => {
   ctx.restore();
 };
 
-const panelClip = (g, r, fn) => {
-  const { ctx } = g;
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(r.x, r.y, r.w, r.h);
-  ctx.clip();
-  fn();
-  ctx.restore();
-};
-
 const brushStroke = (g, x0, y0, x1, y1, thickness, color = INK) => {
   const { ctx, rand } = g;
   const steps = 28;
@@ -163,29 +153,6 @@ const brushStroke = (g, x0, y0, x1, y1, thickness, color = INK) => {
   top.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
   bottom.reverse().forEach(([x, y]) => ctx.lineTo(x, y));
   ctx.closePath();
-  ctx.fill();
-  ctx.restore();
-};
-
-const dotTone = (g, r, spacing, coverage, color = INK) => {
-  const { ctx, u } = g;
-  const step = spacing * u;
-  const radius = Math.sqrt(clamp(coverage, 0, 0.85) / Math.PI) * step;
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(r.x, r.y, r.w, r.h);
-  ctx.clip();
-  ctx.translate(r.x + r.w / 2, r.y + r.h / 2);
-  ctx.rotate(Math.PI / 4);
-  const reach = Math.hypot(r.w, r.h) / 2 + step;
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  for (let y = -reach; y <= reach; y += step) {
-    for (let x = -reach; x <= reach; x += step) {
-      ctx.moveTo(x + radius, y);
-      ctx.arc(x, y, radius, 0, Math.PI * 2);
-    }
-  }
   ctx.fill();
   ctx.restore();
 };
@@ -314,45 +281,19 @@ const outlinedText = (g, text, x, y, size, { fill = PAPER, stroke = INK, strokeW
   ctx.miterLimit = 2;
   ctx.lineWidth = size * strokeWidth;
   ctx.strokeStyle = stroke;
-  ctx.strokeText(text, x, y);
+  if (stroke) ctx.strokeText(text, x, y);
   ctx.fillStyle = fill;
   ctx.fillText(text, x, y);
   ctx.restore();
 };
 
-const monoTag = (g, text, x, y, size, { bg = INK, fg = PAPER, border = null, padX = 0.65, align = "left" } = {}) => {
-  const { ctx, u } = g;
-  ctx.save();
-  ctx.font = font(size, "label", "600");
-  const w = ctx.measureText(text).width + size * padX * 2;
-  const h = size * 1.68;
-  const left = align === "right" ? x - w : x;
-  ctx.fillStyle = bg;
-  ctx.fillRect(left, y, w, h);
-  if (border) {
-    ctx.strokeStyle = border;
-    ctx.lineWidth = 1.4 * u;
-    ctx.strokeRect(left, y, w, h);
-  }
-  ctx.fillStyle = fg;
-  ctx.textAlign = "left";
-  ctx.textBaseline = "middle";
-  ctx.fillText(text, left + size * padX, y + h / 2 + size * 0.04);
-  ctx.restore();
-  return { w, h };
-};
-
 // ── photographs → clean continuous-tone archival black-and-white ──────────────
 
-const photoCache = new Map();
-
-export const inkPhoto = (src, width, height, { focus = [0.5, 0.5], tone = "normal", zoom = 1, ink = INK_RGB, paper = PAPER_RGB, transparentPaper = false } = {}) => {
+export const inkPhoto = (src, width, height, { focus = [0.5, 0.5], tone = "normal", zoom = 1, ink = INK_RGB, paper = PAPER_RGB } = {}) => {
   const img = images.get(src);
   if (!img) return null;
   const w = Math.max(8, Math.round(width));
   const h = Math.max(8, Math.round(height));
-  const key = `${src}|${w}|${h}|${tone}|${zoom}|${focus.join(",")}|${ink.join(",")}|${paper.join(",")}|${transparentPaper}`;
-  if (photoCache.has(key)) return photoCache.get(key);
 
   const canvas = makeCanvas(w, h);
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
@@ -395,20 +336,12 @@ export const inkPhoto = (src, width, height, { focus = [0.5, 0.5], tone = "norma
     const toneVal = norm * 0.65 + smoothstep(0.02, 0.98, norm) * 0.35;
     const inkAmount = 1 - toneVal;
     const o = i << 2;
-    if (transparentPaper) {
-      px[o] = ink[0];
-      px[o + 1] = ink[1];
-      px[o + 2] = ink[2];
-      px[o + 3] = inkAmount * 255;
-    } else {
-      px[o] = paper[0] + (ink[0] - paper[0]) * inkAmount;
-      px[o + 1] = paper[1] + (ink[1] - paper[1]) * inkAmount;
-      px[o + 2] = paper[2] + (ink[2] - paper[2]) * inkAmount;
-      px[o + 3] = 255;
-    }
+    px[o] = paper[0] + (ink[0] - paper[0]) * inkAmount;
+    px[o + 1] = paper[1] + (ink[1] - paper[1]) * inkAmount;
+    px[o + 2] = paper[2] + (ink[2] - paper[2]) * inkAmount;
+    px[o + 3] = 255;
   }
   ctx.putImageData(image, 0, 0);
-  photoCache.set(key, canvas);
   return canvas;
 };
 
@@ -459,978 +392,707 @@ const paper = (g) => {
 };
 
 const pageNumber = (g) => {
-  const { ctx, W, H, u, page } = g;
+  const { W, H, u, page } = g;
+  const right = page.side === "right";
+  outlinedText(g, page.number, right ? W - 22 * u : 22 * u, H - 18 * u, 20 * u, { fill: INK, stroke: PAPER, family: "label", weight: "600", strokeWidth: 0.32, align: right ? "right" : "left" });
+};
+
+// ── composition helpers ─────────────────────────────────────────────────────
+
+const GOLD = "#d9a441";
+const sx = (g, n) => n * g.u; // sheet units (650 x 1000) to canvas pixels
+const type = (g, n) => n * g.u * g.k; // type sizes: larger in the phone edition
+const margins = (g) => (g.page.side === "right" ? [54 * g.u, g.W - 40 * g.u] : [40 * g.u, g.W - 54 * g.u]);
+
+// A panel with any outline: painted inside, then inked round the edge. Corners
+// pushed past the paper bleed off it and lose their border, as in print.
+const panel = (g, points, paint, width = 4.4) => {
+  const { ctx, u, rand } = g;
+  const xs = points.map((p) => p[0]);
+  const ys = points.map((p) => p[1]);
+  const box = { x: Math.min(...xs), y: Math.min(...ys) };
+  box.w = Math.max(...xs) - box.x;
+  box.h = Math.max(...ys) - box.y;
   ctx.save();
-  ctx.font = font(17.5 * u, "label", "600");
-  ctx.fillStyle = "#3a322b";
-  ctx.textBaseline = "middle";
-  const y = H - 28 * u;
-    if (page.side === "right") {
-    ctx.textAlign = "right";
-    ctx.fillText(page.number, W - 40 * u, y);
-  } else {
-    ctx.textAlign = "left";
-    ctx.fillText(page.number, 40 * u, y);
-  }
+  ctx.beginPath();
+  points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.closePath();
+  ctx.clip();
+  paint(box);
+  ctx.restore();
+  if (!width) return;
+  ctx.save();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = width * u;
+  ctx.lineJoin = "miter";
+  ctx.beginPath();
+  inkPath(ctx, [...points, points[0]], rand, 1.4 * u);
+  ctx.closePath();
+  ctx.stroke();
   ctx.restore();
 };
 
-// ── bespoke project technical vector-ink schematics ─────────────────────────
+const fill = (g, box, color) => {
+  g.ctx.fillStyle = color;
+  g.ctx.fillRect(box.x, box.y, box.w, box.h);
+};
 
-const drawProjectFigure = (g, fig, figureKey, inverted) => {
+const print = (g, src, box, options) => {
+  const photo = src && inkPhoto(src, box.w, box.h, options);
+  if (photo) g.ctx.drawImage(photo, box.x, box.y, box.w, box.h);
+  return Boolean(photo);
+};
+
+// Wrapped text from the top edge `y`; returns where it ends.
+const say = (g, text, x, y, width, size, { family = "ui", weight = "500", color = INK, leading = 1.34, max = 12 } = {}) => {
+  const { ctx } = g;
+  ctx.save();
+  ctx.font = font(size, family, weight);
+  ctx.fillStyle = color;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+  const lines = wrapText(ctx, text, width).slice(0, max);
+  lines.forEach((line, i) => ctx.fillText(line, x, y + size * 0.86 + i * size * leading));
+  ctx.restore();
+  return y + lines.length * size * leading;
+};
+
+// Headline lettering with a paper edge, so it can sit across a panel border.
+const headline = (g, text, x, baseline, width, size, { fill: ink = INK, stroke = PAPER, tilt = 0, lines = 1 } = {}) => {
+  const { ctx } = g;
+  const fit = fitWrapped(ctx, text, width, size * lines * 1.1, size, "display", "800", lines, 0.98);
+  ctx.save();
+  ctx.translate(x, baseline);
+  ctx.rotate(tilt);
+  fit.lines.forEach((line, i) => outlinedText(g, line, 0, (i - fit.lines.length + 1) * fit.size * 0.98, fit.size, { fill: ink, stroke, strokeWidth: 0.24 }));
+  ctx.restore();
+  return fit;
+};
+
+const handArrow = (g, x, y, length, color = SHU) => {
   const { ctx, u } = g;
-  const stroke = inverted ? PAPER : INK;
-  const muted = inverted ? "rgba(242,237,226,0.35)" : "rgba(20,17,15,0.28)";
-  const accent = SHU;
-  const bg = inverted ? "rgba(242,237,226,0.04)" : "rgba(20,17,15,0.035)";
-
   ctx.save();
-  ctx.fillStyle = bg;
-  ctx.fillRect(fig.x, fig.y, fig.w, fig.h);
-  ctx.strokeStyle = muted;
-  ctx.lineWidth = 1.4 * u;
-  ctx.strokeRect(fig.x, fig.y, fig.w, fig.h);
-
-  // Micro calibration grid inside schematic box
-  ctx.strokeStyle = muted;
-  ctx.lineWidth = 0.6 * u;
-  for (let gx = 0.25; gx < 1; gx += 0.25) {
-    ctx.beginPath();
-    ctx.moveTo(fig.x + fig.w * gx, fig.y);
-    ctx.lineTo(fig.x + fig.w * gx, fig.y + fig.h);
-    ctx.stroke();
-  }
-  for (let gy = 0.25; gy < 1; gy += 0.25) {
-    ctx.beginPath();
-    ctx.moveTo(fig.x, fig.y + fig.h * gy);
-    ctx.lineTo(fig.x + fig.w, fig.y + fig.h * gy);
-    ctx.stroke();
-  }
-
-  const cx = fig.x + fig.w / 2;
-  const cy = fig.y + fig.h * 0.48;
-  const s = Math.min(fig.w, fig.h);
-
-  ctx.strokeStyle = stroke;
-  ctx.fillStyle = stroke;
-  ctx.lineWidth = 1.8 * u;
-
-  switch (figureKey) {
-    case "iris": {
-      // Multi-turn conversational state graph + waveform
-      const nodes = [
-        [cx - s * 0.24, cy - s * 0.18],
-        [cx + s * 0.24, cy - s * 0.22],
-        [cx, cy + s * 0.02],
-        [cx - s * 0.22, cy + s * 0.24],
-        [cx + s * 0.24, cy + s * 0.22]
-      ];
-      ctx.beginPath();
-      [
-        [0, 2], [1, 2], [2, 3], [2, 4], [0, 1]
-      ].forEach(([a, b]) => {
-        ctx.moveTo(nodes[a][0], nodes[a][1]);
-        ctx.lineTo(nodes[b][0], nodes[b][1]);
-      });
-      ctx.stroke();
-      nodes.forEach(([nx, ny], idx) => {
-        ctx.fillStyle = idx === 2 ? accent : inverted ? INK : PAPER;
-        ctx.beginPath();
-        ctx.arc(nx, ny, idx === 2 ? s * 0.085 : s * 0.058, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = stroke;
-        ctx.stroke();
-      });
-      break;
-    }
-    case "resume": {
-      // Document AST blocks + radial ATS arc gauge
-      const docW = fig.w * 0.42;
-      const docH = fig.h * 0.56;
-      const dx = fig.x + fig.w * 0.12;
-      const dy = fig.y + fig.h * 0.16;
-      ctx.strokeRect(dx, dy, docW, docH);
-      for (let i = 0; i < 4; i += 1) {
-        ctx.fillRect(dx + docW * 0.15, dy + docH * (0.2 + i * 0.18), docW * (i === 0 ? 0.5 : 0.7), 2.5 * u);
-      }
-      const gx = fig.x + fig.w * 0.75;
-      const gy = cy;
-      const gr = s * 0.19;
-      ctx.beginPath();
-      ctx.arc(gx, gy, gr, 0, Math.PI * 2);
-      ctx.strokeStyle = muted;
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(gx, gy, gr, -Math.PI / 2, Math.PI * 0.92);
-      ctx.strokeStyle = accent;
-      ctx.lineWidth = 4 * u;
-      ctx.stroke();
-      break;
-    }
-    case "roomsync": {
-      // Dual peer nodes + synchronized phase wave
-      const r1 = [fig.x + fig.w * 0.2, cy - s * 0.18];
-      const r2 = [fig.x + fig.w * 0.8, cy - s * 0.18];
-      ctx.strokeRect(r1[0] - 12 * u, r1[1] - 10 * u, 24 * u, 20 * u);
-      ctx.strokeRect(r2[0] - 12 * u, r2[1] - 10 * u, 24 * u, 20 * u);
-      ctx.beginPath();
-      ctx.setLineDash([4 * u, 4 * u]);
-      ctx.moveTo(r1[0] + 14 * u, r1[1]);
-      ctx.lineTo(r2[0] - 14 * u, r2[1]);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.beginPath();
-      for (let t = 0; t <= 40; t += 1) {
-        const px = fig.x + fig.w * 0.12 + (t / 40) * fig.w * 0.76;
-        const py = cy + s * 0.16 + Math.sin((t / 40) * Math.PI * 4) * s * 0.11;
-        if (t === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      }
-      ctx.strokeStyle = accent;
-      ctx.stroke();
-      break;
-    }
-    case "treeman": {
-      // Accessible hub-bridge diamond + branch graph
-      ctx.beginPath();
-      ctx.moveTo(cx, cy - s * 0.24);
-      ctx.lineTo(cx + s * 0.24, cy);
-      ctx.lineTo(cx, cy + s * 0.24);
-      ctx.lineTo(cx - s * 0.24, cy);
-      ctx.closePath();
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(cx, cy, s * 0.08, 0, Math.PI * 2);
-      ctx.fillStyle = accent;
-      ctx.fill();
-      [[-0.24, 0], [0.24, 0], [0, -0.24], [0, 0.24]].forEach(([ox, oy]) => {
-        ctx.beginPath();
-        ctx.arc(cx + ox * s, cy + oy * s, s * 0.036, 0, Math.PI * 2);
-        ctx.fillStyle = stroke;
-        ctx.fill();
-      });
-      break;
-    }
-    case "star98": {
-      // Box-whisker & district distribution histogram
-      const baseLine = fig.y + fig.h * 0.72;
-      ctx.beginPath();
-      ctx.moveTo(fig.x + fig.w * 0.12, baseLine);
-      ctx.lineTo(fig.x + fig.w * 0.88, baseLine);
-      ctx.moveTo(fig.x + fig.w * 0.16, fig.y + fig.h * 0.16);
-      ctx.lineTo(fig.x + fig.w * 0.16, baseLine);
-      ctx.stroke();
-      const heights = [0.28, 0.52, 0.74, 0.62, 0.44, 0.34];
-      const bw = (fig.w * 0.64) / heights.length;
-      heights.forEach((hv, i) => {
-        const bh = fig.h * 0.52 * hv;
-        const bx = fig.x + fig.w * 0.2 + i * bw;
-        ctx.fillStyle = i === 2 ? accent : stroke;
-        ctx.fillRect(bx, baseLine - bh, bw * 0.68, bh);
-      });
-      break;
-    }
-    case "placement": {
-      // Relational SQL join blocks
-      const boxes = [
-        [fig.x + fig.w * 0.14, fig.y + fig.h * 0.18],
-        [fig.x + fig.w * 0.54, fig.y + fig.h * 0.18],
-        [fig.x + fig.w * 0.34, fig.y + fig.h * 0.52]
-      ];
-      boxes.forEach(([bx, by], i) => {
-        ctx.strokeStyle = i === 2 ? accent : stroke;
-        ctx.strokeRect(bx, by, fig.w * 0.32, fig.h * 0.22);
-        ctx.fillStyle = i === 2 ? accent : stroke;
-        ctx.fillRect(bx, by, fig.w * 0.32, fig.h * 0.06);
-      });
-      ctx.strokeStyle = stroke;
-      ctx.beginPath();
-      ctx.moveTo(fig.x + fig.w * 0.3, fig.y + fig.h * 0.4);
-      ctx.lineTo(fig.x + fig.w * 0.44, fig.y + fig.h * 0.52);
-      ctx.moveTo(fig.x + fig.w * 0.7, fig.y + fig.h * 0.4);
-      ctx.lineTo(fig.x + fig.w * 0.56, fig.y + fig.h * 0.52);
-      ctx.stroke();
-      break;
-    }
-    case "predictor": {
-      // Scatter cloud + fitted multivariate regression line
-      const axX = fig.x + fig.w * 0.15;
-      const axY = fig.y + fig.h * 0.72;
-      ctx.beginPath();
-      ctx.moveTo(axX, fig.y + fig.h * 0.16);
-      ctx.lineTo(axX, axY);
-      ctx.lineTo(fig.x + fig.w * 0.88, axY);
-      ctx.stroke();
-      const pts = [[0.2, 0.62], [0.32, 0.54], [0.42, 0.58], [0.54, 0.41], [0.66, 0.36], [0.78, 0.25]];
-      pts.forEach(([px, py]) => {
-        ctx.beginPath();
-        ctx.arc(fig.x + fig.w * px, fig.y + fig.h * py, 3 * u, 0, Math.PI * 2);
-        ctx.fill();
-      });
-      ctx.strokeStyle = accent;
-      ctx.lineWidth = 2.4 * u;
-      ctx.beginPath();
-      ctx.moveTo(fig.x + fig.w * 0.18, fig.y + fig.h * 0.66);
-      ctx.lineTo(fig.x + fig.w * 0.84, fig.y + fig.h * 0.21);
-      ctx.stroke();
-      break;
-    }
-    case "zoet": {
-      // 2x2 WebRTC tiles + OpenCV gaze target reticle
-      const gw = fig.w * 0.34;
-      const gh = fig.h * 0.26;
-      const gx = fig.x + fig.w * 0.14;
-      const gy = fig.y + fig.h * 0.16;
-      [
-        [gx, gy],
-        [gx + gw + 8 * u, gy],
-        [gx, gy + gh + 8 * u],
-        [gx + gw + 8 * u, gy + gh + 8 * u]
-      ].forEach(([tx, ty], i) => {
-        ctx.strokeStyle = i === 0 ? accent : stroke;
-        ctx.strokeRect(tx, ty, gw, gh);
-      });
-      // Reticle in frame 0
-      const rx = gx + gw / 2;
-      const ry = gy + gh / 2;
-      ctx.strokeStyle = accent;
-      ctx.beginPath();
-      ctx.arc(rx, ry, gh * 0.28, 0, Math.PI * 2);
-      ctx.moveTo(rx - gh * 0.38, ry);
-      ctx.lineTo(rx + gh * 0.38, ry);
-      ctx.moveTo(rx, ry - gh * 0.38);
-      ctx.lineTo(rx, ry + gh * 0.38);
-      ctx.stroke();
-      break;
-    }
-    case "chimtu": {
-      // 3D voxel desktop pet + window titlebar climb schematic
-      const floorY = fig.y + fig.h * 0.78;
-      ctx.strokeStyle = stroke;
-      ctx.beginPath();
-      ctx.moveTo(fig.x + fig.w * 0.12, floorY);
-      ctx.lineTo(fig.x + fig.w * 0.88, floorY);
-      ctx.stroke();
-
-      // Target desktop window frame with titlebar
-      const wx = fig.x + fig.w * 0.48;
-      const wy = fig.y + fig.h * 0.22;
-      const ww = fig.w * 0.36;
-      const wh = fig.h * 0.4;
-      ctx.strokeStyle = stroke;
-      ctx.strokeRect(wx, wy, ww, wh);
-      ctx.fillStyle = stroke;
-      ctx.fillRect(wx, wy, ww, fig.h * 0.08);
-
-      // Dashed parkour jump arc from floor to window edge
-      ctx.save();
-      ctx.strokeStyle = accent;
-      ctx.setLineDash([4 * u, 4 * u]);
-      ctx.beginPath();
-      ctx.moveTo(fig.x + fig.w * 0.3, floorY - s * 0.16);
-      ctx.quadraticCurveTo(fig.x + fig.w * 0.4, fig.y + fig.h * 0.16, wx, wy + wh * 0.35);
-      ctx.stroke();
-      ctx.restore();
-
-      // Voxel pet silhouette (head, torso, limbs + accent core)
-      const vx = fig.x + fig.w * 0.27;
-      const headS = s * 0.14;
-      const bodyW = s * 0.16;
-      const bodyH = s * 0.18;
-      const headY = floorY - s * 0.44;
-      const bodyY = headY + headS + 2 * u;
-      ctx.fillStyle = inverted ? INK : PAPER;
-      ctx.strokeStyle = stroke;
-      ctx.strokeRect(vx - headS / 2, headY, headS, headS);
-      ctx.fillRect(vx - bodyW / 2, bodyY, bodyW, bodyH);
-      ctx.strokeRect(vx - bodyW / 2, bodyY, bodyW, bodyH);
-      // Accent chest / visor voxel
-      ctx.fillStyle = accent;
-      ctx.fillRect(vx - bodyW * 0.24, bodyY + bodyH * 0.22, bodyW * 0.48, bodyH * 0.32);
-      // Legs to floor
-      ctx.strokeStyle = stroke;
-      ctx.beginPath();
-      ctx.moveTo(vx - bodyW * 0.25, bodyY + bodyH);
-      ctx.lineTo(vx - bodyW * 0.25, floorY);
-      ctx.moveTo(vx + bodyW * 0.25, bodyY + bodyH);
-      ctx.lineTo(vx + bodyW * 0.25, floorY);
-      ctx.stroke();
-      break;
-    }
-    case "kavach": {
-      // Shield over a masked record: one value shown, the rest barred
-      const sw = s * 0.34;
-      const top = cy - s * 0.36;
-      ctx.beginPath();
-      ctx.moveTo(cx, top);
-      ctx.lineTo(cx + sw, top + s * 0.12);
-      ctx.quadraticCurveTo(cx + sw, cy + s * 0.22, cx, cy + s * 0.4);
-      ctx.quadraticCurveTo(cx - sw, cy + s * 0.22, cx - sw, top + s * 0.12);
-      ctx.closePath();
-      ctx.stroke();
-      [0.4, 0.4, 0.26].forEach((w, i) => {
-        ctx.fillStyle = i === 1 ? accent : stroke;
-        ctx.fillRect(cx - (s * w) / 2, cy - s * 0.14 + i * s * 0.13, s * w, s * 0.065);
-      });
-      break;
-    }
-    default: {
-      // IoT Tracker exploded orthographic bearing rings & housing
-      [0.28, 0.19, 0.1].forEach((rr, idx) => {
-        ctx.strokeStyle = idx === 2 ? accent : stroke;
-        ctx.beginPath();
-        ctx.arc(cx, cy, s * rr, 0, Math.PI * 2);
-        ctx.stroke();
-      });
-      ctx.strokeStyle = stroke;
-      ctx.beginPath();
-      ctx.moveTo(cx - s * 0.34, cy);
-      ctx.lineTo(cx + s * 0.34, cy);
-      ctx.moveTo(cx, cy - s * 0.34);
-      ctx.lineTo(cx, cy + s * 0.34);
-      ctx.stroke();
-      break;
-    }
-  }
-
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 3 * u;
+  ctx.lineCap = ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.quadraticCurveTo(x + length * 0.5, y + 9 * u, x + length, y - 5 * u);
+  ctx.moveTo(x + length - 12 * u, y - 11 * u);
+  ctx.lineTo(x + length, y - 5 * u);
+  ctx.lineTo(x + length - 9 * u, y + 7 * u);
+  ctx.stroke();
   ctx.restore();
 };
 
-// ── block drawers ───────────────────────────────────────────────────────────
+const openCue = (g, right, baseline, color = SHU) => {
+  const { ctx } = g;
+  const size = type(g, 21);
+  ctx.save();
+  ctx.font = font(size, "label", "600");
+  ctx.fillStyle = color;
+  const width = ctx.measureText("Open").width;
+  const left = right - width - sx(g, 46);
+  ctx.fillText("Open", left, baseline);
+  ctx.restore();
+  handArrow(g, left + width + sx(g, 9), baseline - size * 0.28, sx(g, 34), color);
+};
 
-const CLOSING_INK = { focus: [0.5, 0.72], zoom: 1.48, tone: "soft", cellScale: 0.95 };
-const CLOSING_PANEL = 0.8;
+const roundRect = (ctx, x, y, w, h, r) => {
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, r);
+};
 
-export const warmPagePhotos = (page, height) => {
-  const H = Math.round(height);
-  const W = Math.round(H * PAGE_ASPECT);
-  page.blocks.forEach(({ kind, rect, data }) => {
-    if (!data?.src) return;
-    const w = rect[2] * W;
-    const h = rect[3] * H;
-    if (kind === "photoPanel") inkPhoto(data.src, w, h, { focus: data.focus, tone: data.tone });
-    if (kind === "closing") inkPhoto(data.src, w, h * CLOSING_PANEL, CLOSING_INK);
+// ── drawn art ───────────────────────────────────────────────────────────────
+
+// A tree grown branch by branch, for Treeman.
+const inkTree = (g, box) => {
+  const { ctx, rand } = g;
+  fill(g, box, PAPER);
+  gradientTone(g, box, 8, (nx, ny) => 0.05 + (1 - ny) * 0.2);
+  const ground = box.y + box.h * 0.94;
+  const leaves = [];
+  ctx.save();
+  ctx.strokeStyle = INK;
+  ctx.lineCap = "round";
+  const grow = (x, y, angle, length, width, depth) => {
+    const bend = angle + (rand() - 0.5) * 0.3;
+    const x1 = x + Math.cos(bend) * length;
+    const y1 = y + Math.sin(bend) * length;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.quadraticCurveTo(x + Math.cos(angle) * length * 0.5, y + Math.sin(angle) * length * 0.5, x1, y1);
+    ctx.stroke();
+    if (depth === 0) return leaves.push([x1, y1]);
+    const forks = depth > 5 ? 3 : 2;
+    for (let i = 0; i < forks; i += 1) grow(x1, y1, bend + (i - (forks - 1) / 2) * (0.5 + rand() * 0.34), length * (0.74 + rand() * 0.12), width * 0.66, depth - 1);
+  };
+  grow(box.x + box.w * 0.56, ground, -Math.PI / 2 - 0.05, box.h * 0.19, box.h * 0.062, 7);
+  ctx.restore();
+  leaves.forEach(([x, y], i) => {
+    ctx.fillStyle = i % 9 === 0 ? SHU : INK;
+    ctx.beginPath();
+    ctx.ellipse(x, y, box.h * (0.009 + rand() * 0.008), box.h * 0.006, rand() * 3, 0, Math.PI * 2);
+    ctx.fill();
   });
+  brushStroke(g, box.x - 10, ground, box.x + box.w + 10, ground - box.h * 0.01, box.h * 0.03);
+};
+
+// One song, always the same shape: [bar heights 0..1]
+const SONG = (() => {
+  const rand = seeded(1998);
+  return Array.from({ length: 120 }, (_, i) => 0.16 + 0.84 * Math.abs(Math.sin(i * 0.21) * 0.55 + Math.sin(i * 0.67 + 1) * 0.3 + (rand() - 0.5) * 0.5));
+})();
+
+const wave = (g, x, y, w, h, { from = 0, bars = 24, color = INK } = {}) => {
+  const { ctx } = g;
+  const step = w / bars;
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = step * 0.56;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  for (let i = 0; i < bars; i += 1) {
+    const half = (h * SONG[(from + i) % SONG.length]) / 2;
+    ctx.moveTo(x + (i + 0.5) * step, y - half);
+    ctx.lineTo(x + (i + 0.5) * step, y + half);
+  }
+  ctx.stroke();
+  ctx.restore();
+};
+
+const phone = (g, x, y, h, tilt, paint) => {
+  const { ctx, u } = g;
+  const w = h * 0.49;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(tilt);
+  roundRect(ctx, -w / 2 - 7 * u, -h / 2 - 7 * u, w + 14 * u, h + 14 * u, w * 0.17);
+  ctx.fillStyle = PAPER;
+  ctx.fill();
+  roundRect(ctx, -w / 2, -h / 2, w, h, w * 0.15);
+  ctx.fillStyle = INK;
+  ctx.fill();
+  roundRect(ctx, -w / 2 + w * 0.05, -h / 2 + w * 0.05, w * 0.9, h - w * 0.1, w * 0.11);
+  ctx.clip();
+  paint({ x: -w / 2 + w * 0.05, y: -h / 2 + w * 0.05, w: w * 0.9, h: h - w * 0.1 });
+  ctx.restore();
+};
+
+const songScreen = (g, color = INK, from = 0) => (s) => {
+  fill(g, s, PAPER);
+  wave(g, s.x + s.w * 0.08, s.y + s.h * 0.46, s.w * 0.84, s.h * 0.3, { from, bars: 13, color });
+  g.ctx.fillStyle = INK;
+  g.ctx.beginPath();
+  g.ctx.arc(s.x + s.w / 2, s.y + s.h * 0.8, s.w * 0.13, 0, Math.PI * 2);
+  g.ctx.fill();
+};
+
+const rings = (g, cx, cy, from, to, count, color) => {
+  const { ctx, rand, u } = g;
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineCap = "round";
+  for (let i = 0; i < count; i += 1) {
+    const radius = from + ((to - from) * i) / (count - 1);
+    let a = rand() * 6;
+    const end = a + Math.PI * 2;
+    while (a < end) {
+      const arc = 0.3 + rand() * 1.1;
+      ctx.lineWidth = (1.2 + rand() * 3.4) * u * (1 - (i / count) * 0.5);
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius + (rand() - 0.5) * 2 * u, a, Math.min(end, a + arc));
+      ctx.stroke();
+      a += arc + 0.05 + rand() * 0.16;
+    }
+  }
+  ctx.restore();
+};
+
+const desktopWindow = (g, x, y, w, h, title, { tilt = 0, dark = false, rows = 0 } = {}) => {
+  const { ctx, u } = g;
+  const bar = Math.min(h * 0.2, 30 * u * g.k);
+  ctx.save();
+  ctx.translate(x + w / 2, y + h / 2);
+  ctx.rotate(tilt);
+  ctx.translate(-w / 2, -h / 2);
+  roundRect(ctx, 0, 0, w, h, 12 * u);
+  ctx.fillStyle = dark ? INK : PAPER;
+  ctx.fill();
+  ctx.save();
+  ctx.clip();
+  ctx.fillStyle = INK;
+  ctx.fillRect(0, 0, w, bar);
+  ctx.fillStyle = PAPER;
+  [0, 1, 2].forEach((i) => {
+    ctx.beginPath();
+    ctx.arc(w - (16 + i * 16) * u, bar / 2, 4.4 * u, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.font = font(bar * 0.62, "label", "600");
+  ctx.textBaseline = "middle";
+  ctx.fillText(title, 13 * u, bar * 0.54);
+  ctx.strokeStyle = dark ? "rgba(242,237,226,0.7)" : "rgba(20,17,15,0.5)";
+  ctx.lineCap = "round";
+  ctx.lineWidth = 5 * u;
+  const rand = seeded(title.length * 97 + rows);
+  for (let i = 0; i < rows; i += 1) {
+    const ly = bar + ((h - bar) * (i + 0.8)) / (rows + 0.6);
+    ctx.beginPath();
+    ctx.moveTo((18 + (i % 3) * 16) * u, ly);
+    ctx.lineTo(w * (0.36 + rand() * 0.5), ly);
+    ctx.stroke();
+  }
+  ctx.restore();
+  roundRect(ctx, 0, 0, w, h, 12 * u);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 4 * u;
+  ctx.stroke();
+  ctx.restore();
+};
+
+const sprite = (g, name, cx, cy, h, tilt = 0) => {
+  const img = images.get(`/assets/story/${name}.webp`);
+  if (!img) return;
+  const w = (h * img.naturalWidth) / img.naturalHeight;
+  g.ctx.save();
+  g.ctx.translate(cx, cy);
+  g.ctx.rotate(tilt);
+  g.ctx.drawImage(img, -w / 2, -h / 2, w, h);
+  g.ctx.restore();
+};
+
+// Panel art for the stories, painted to fill `b`.
+const ART = {
+  phones(g, b) {
+    fill(g, b, INK);
+    const cx = b.x + b.w * 0.5;
+    const cy = b.y + b.h * 0.5;
+    rings(g, cx, cy, b.h * 0.3, b.w * 0.85, 13, PAPER);
+    const h = b.h * 0.62;
+    const player = images.get("/assets/projects/roomsync-player.webp");
+    phone(g, cx - b.w * 0.27, cy + b.h * 0.05, h * 0.84, -0.2, songScreen(g));
+    phone(g, cx + b.w * 0.27, cy + b.h * 0.05, h * 0.84, 0.2, songScreen(g));
+    phone(g, cx, cy, h, 0, (s) => {
+      fill(g, s, INK);
+      if (player) g.ctx.drawImage(player, 300, 24, 400, 835, s.x, s.y, s.w, s.h);
+    });
+  },
+  stuck(g, b) {
+    fill(g, b, PAPER);
+    const cx = b.x + b.w * 0.66;
+    const cy = b.y + b.h * 0.5;
+    focusLines(g, b, cx, cy, { count: 110, inner: 0.42, width: 1.1 });
+    phone(g, cx + b.w * 0.09, cy, b.h * 0.82, 0.07, (s) => fill(g, s, PAPER));
+    // the whole song at once: far too big for the door
+    const { ctx, u } = g;
+    ctx.save();
+    ctx.translate(b.x + b.w * 0.28, cy);
+    ctx.rotate(-0.05);
+    roundRect(ctx, -b.w * 0.34, -b.h * 0.37, b.w * 0.66, b.h * 0.74, 20 * u);
+    ctx.fillStyle = SHU;
+    ctx.fill();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 5 * u;
+    ctx.stroke();
+    wave(g, -b.w * 0.3, 0, b.w * 0.58, b.h * 0.52, { bars: 22, color: PAPER });
+    ctx.restore();
+  },
+  pieces(g, b) {
+    fill(g, b, INK);
+    const { ctx, u, rand } = g;
+    const phoneX = b.x + b.w * 0.7;
+    const phoneY = b.y + b.h * 0.68;
+    const count = 15;
+    for (let i = 0; i < count; i += 1) {
+      const t = i / (count - 1);
+      const x = b.x + b.w * (0.06 + t * 0.62);
+      const y = b.y + b.h * (0.86 - Math.sin(t * Math.PI * 0.7 + 0.05) * 0.7);
+      const size = b.h * (0.23 - t * 0.1);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate((rand() - 0.5) * 0.9 + t * 0.3);
+      roundRect(ctx, -size * 0.34, -size / 2, size * 0.68, size, 6 * u);
+      ctx.fillStyle = i % 5 === 2 ? SHU : PAPER;
+      ctx.fill();
+      wave(g, -size * 0.26, 0, size * 0.52, size * 0.72, { from: i * 4, bars: 4, color: i % 5 === 2 ? PAPER : INK });
+      ctx.restore();
+    }
+    phone(g, phoneX, phoneY, b.h * 0.52, 0.08, songScreen(g, SHU));
+  },
+  inline(g, b) {
+    fill(g, b, GOLD);
+    const cy = b.y + b.h * 0.52;
+    const h = Math.min(b.h * 0.72, b.w * 0.56);
+    [0.2, 0.5, 0.8].forEach((t) => phone(g, b.x + b.w * t, cy, h, 0, songScreen(g)));
+    // the same moment of the song, on every screen
+    g.ctx.save();
+    g.ctx.strokeStyle = SHU;
+    g.ctx.lineWidth = 6 * g.u;
+    g.ctx.lineCap = "round";
+    g.ctx.beginPath();
+    inkPath(g.ctx, [[b.x - 10, cy - h * 0.04], [b.x + b.w + 10, cy - h * 0.05]], g.rand, 3 * g.u);
+    g.ctx.stroke();
+    g.ctx.restore();
+  },
+  "chimtu-lift"(g, b) {
+    fill(g, b, SHU);
+    focusLines(g, b, b.x + b.w * 0.56, b.y + b.h * 0.42, { count: 74, inner: 0.5, width: 2.6 });
+    sprite(g, "chimtu-lift", b.x + b.w * 0.52, b.y + b.h * 0.56, b.h * 1.04);
+  },
+  "chimtu-drop"(g, b) {
+    fill(g, b, GOLD);
+    speedLines(g, b, Math.PI / 2 + 0.08, { count: 54, fade: 0.9, alpha: 0.9 });
+    sprite(g, "chimtu-drop", b.x + b.w * 0.5, b.y + b.h * 0.52, b.h * 1.02, 0.08);
+  },
+  "chimtu-climb"(g, b) {
+    fill(g, b, EMERALD);
+    gradientTone(g, b, 9, (nx, ny) => 0.05 + ny * 0.3);
+    const side = b.x + b.w * 0.44;
+    desktopWindow(g, side, b.y + b.h * 0.14, b.w * 0.72, b.h * 1.05, "main.js", { rows: 7 });
+    sprite(g, "chimtu-climb", side - b.w * 0.05, b.y + b.h * 0.52, b.h * 0.92, 0.04);
+  },
+  clutter(g, b) {
+    fill(g, b, INK);
+    sprite(g, "chimtu-sit", b.x + b.w * 0.55, b.y + b.h * 0.62, b.h * 1.1);
+    const w = b.w * 0.37;
+    const h = b.h * 0.4;
+    [
+      ["Timer", 0.13, 0.05, -0.08, 2],
+      ["Dashboard", 0.62, 0.06, 0.07, 2],
+      ["Tasks", 0.6, 0.46, -0.06, 2],
+      ["Notes", 0.05, 0.48, 0.08, 2],
+      ["AI agent", 0.31, 0.62, -0.04, 2]
+    ].forEach(([title, x, y, tilt, rows]) => desktopWindow(g, b.x + b.w * x, b.y + b.h * y, w, h, title, { tilt, rows }));
+  },
+  "chimtu-sit"(g, b) {
+    fill(g, b, PAPER);
+    const floor = b.y + b.h * 0.86;
+    brushStroke(g, b.x - 10, floor, b.x + b.w + 10, floor - 4 * g.u, 7 * g.u);
+    sprite(g, "chimtu-sit", b.x + b.w * 0.5, floor - b.h * 0.33, b.h * 0.76);
+  }
+};
+
+const projectArt = (g, data, box) => {
+  const src = data.crop?.src ?? data.images?.[0];
+  const img = images.get(src);
+  if (!img) return inkTree(g, box);
+  // crops are set against the width of the picture, so a taller panel shows more, not a closer look
+  const filled = Math.max(1, (box.h / box.w) * (img.naturalWidth / img.naturalHeight));
+  print(g, src, box, { ...data.crop, zoom: Math.max(1, (data.crop?.zoom ?? 1) / filled) });
+};
+
+// ── blocks ──────────────────────────────────────────────────────────────────
+
+const PROJECT = {
+  // art across the top of the paper, words underneath
+  over(g, data, r) {
+    const [left, right] = margins(g);
+    const fall = data.seed % 4 ? 34 : -34;
+    const edge = r.y + r.h * 0.6;
+    panel(g, [[-20, r.y - 20], [g.W + 20, r.y - 20], [g.W + 20, edge - sx(g, fall)], [-20, edge + sx(g, fall)]], (box) => projectArt(g, data, box));
+    const long = data.title.length > 18;
+    const base = edge + sx(g, (fall > 0 ? 44 : 20) + (long ? 38 : 0));
+    headline(g, data.title, left, base, right - left, sx(g, long ? 48 : 58), { lines: long ? 2 : 1 });
+    const end = say(g, data.line ?? data.description, left, base + sx(g, 20), right - left, type(g, 22));
+    say(g, data.stack?.slice(0, 4).join(", ") ?? "", left, end + sx(g, 4), right - left - sx(g, 110), type(g, 17), { family: "label", color: "#5a5047", max: 1 });
+    openCue(g, right, end + sx(g, 20));
+  },
+  // words first, art running off the foot of the page
+  under(g, data, r) {
+    const [left, right] = margins(g);
+    const top = r.y + sx(g, 22);
+    const lines = data.title.length > 18 ? 2 : 1;
+    const size = sx(g, lines > 1 ? 46 : 50);
+    const fit = fitWrapped(g.ctx, data.title, right - left, size * lines * 1.1, size, "display", "800", lines, 0.98);
+    const base = top + fit.size * (fit.lines.length * 0.98);
+    headline(g, data.title, left, base, right - left, fit.size, { stroke: null, lines });
+    const end = say(g, data.line ?? data.description, left, base + sx(g, 16), right - left, type(g, 22));
+    say(g, data.stack?.slice(0, 4).join(", ") ?? "", left, end + sx(g, 4), right - left - sx(g, 110), type(g, 17), { family: "label", color: "#5a5047", max: 1 });
+    openCue(g, right, end + sx(g, 20));
+    const edge = end + sx(g, 58);
+    const fall = data.seed % 2 ? 26 : -26;
+    const foot = Math.max(r.y + r.h, g.H) + 20;
+    panel(g, [[-20, edge + sx(g, fall)], [g.W + 20, edge - sx(g, fall)], [g.W + 20, foot], [-20, foot]], (box) => projectArt(g, data, box));
+  },
+  // a page of its own
+  solo(g, data, r) {
+    const [left, right] = margins(g);
+    const fall = data.seed % 2 ? 40 : -40;
+    const edge = r.y + r.h * (!data.featured ? 0.67 : g.page.compact ? 0.58 : 0.66);
+    panel(g, [[-20, -20], [g.W + 20, -20], [g.W + 20, edge - sx(g, fall)], [-20, edge + sx(g, fall)]], (box) => projectArt(g, data, box));
+    const second = data.featured && data.images?.[1];
+    if (second) {
+      const y = r.y + r.h * 0.34;
+      panel(g, [[g.W * 0.4, y + sx(g, 30)], [g.W + 20, y - sx(g, 12)], [g.W + 20, y + sx(g, 212)], [g.W * 0.36, y + sx(g, 236)]], (box) => print(g, second, box, { focus: [0.5, 0.42] }));
+    }
+    const base = edge + sx(g, fall > 0 ? 62 : 34);
+    headline(g, data.title, left, base, right - left, sx(g, data.featured ? 104 : 74), { lines: data.title.length > 16 ? 2 : 1 });
+    let y = base + sx(g, 24);
+    if (data.featured && data.note) y = say(g, data.note, left, y, right - left, type(g, 25), { family: "label", weight: "600", color: SHU }) + sx(g, 6);
+    y = say(g, data.line ?? data.description, left, y, right - left, type(g, g.page.compact ? 22 : 26));
+    y = say(g, data.stack?.join(", ") ?? "", left, y + sx(g, 12), right - left, type(g, 18), { family: "label", color: "#5a5047", max: 2 });
+    openCue(g, right, Math.min(y + sx(g, 34), r.y + r.h - sx(g, 4)));
+  }
 };
 
 const DRAW = {
-  header(g, { data }, r) {
-    const { ctx, u } = g;
-    const tagSize = data.compact ? 14.5 * u : 16 * u;
-    const tagBox = monoTag(g, data.label, r.x, r.y, tagSize);
-    const jpSize = data.compact ? 22 * u : 28 * u;
-    const jpCol = data.jp ? jpSize * 1.5 : 0;
-    if (data.compact) {
-      const startX = r.x + tagBox.w + 16 * u;
-      const availW = r.w - (startX - r.x) - jpCol - 10 * u;
-      const size = fitSize(ctx, data.title, availW, 30 * u, "display", "800");
-      ctx.save();
-      ctx.font = font(size, "display", "800");
-      ctx.fillStyle = INK;
-      ctx.textBaseline = "middle";
-      ctx.textAlign = "left";
-      ctx.fillText(data.title, startX, r.y + tagBox.h * 0.5);
-      if (data.jp) {
-        ctx.font = font(jpSize * 0.8, "ui", "700");
-        ctx.textAlign = "right";
-        ctx.fillText(data.jp, r.x + r.w, r.y + tagBox.h * 0.5);
-      }
-      ctx.restore();
-      brushStroke(g, r.x, r.y + r.h - 5 * u, r.x + r.w, r.y + r.h - 7 * u, 4 * u);
-      return;
-    }
-    const maxTitle = Math.min(data.big ? 78 * u : 62 * u, r.h - tagSize * 1.8 - 16 * u);
-    const glyphs = [...(data.jp ?? "")].length;
-    const fitJp = glyphs ? Math.min(jpSize, (r.h - 4 * u) / (glyphs * 1.04 + 0.4)) : 0;
-    const titleSize = fitSize(ctx, data.title, r.w - (glyphs ? fitJp * 1.65 : 0) - 8 * u, maxTitle, "display", "800");
-    const baseline = r.y + tagSize * 1.7 + titleSize * 0.94;
-    ctx.save();
-    ctx.font = font(titleSize, "display", "800");
-    ctx.fillStyle = INK;
-    ctx.textAlign = "left";
-    ctx.fillText(data.title, r.x, baseline);
-    ctx.restore();
-    brushStroke(g, r.x - 2 * u, baseline + 12 * u, r.x + r.w * 0.84, baseline + 9 * u, 6.5 * u);
-    if (glyphs) {
-      const jx = r.x + r.w - fitJp * 0.6;
-      const height = glyphs * fitJp * 1.04;
-      gradientTone(g, { x: jx - fitJp * 0.7, y: r.y, w: fitJp * 1.4, h: height + fitJp * 0.35 }, 7, () => 0.16);
-      verticalText(g, data.jp, jx, r.y + fitJp * 0.14, fitJp, { outline: 5 * u });
-    }
+  heading(g, { data }, r) {
+    headline(g, data.title, r.x, r.y + sx(g, 62), r.w, sx(g, 72), { stroke: null });
   },
 
-  tocHeader(g, { data }, r) {
-    const { ctx, u } = g;
-    const kanjiSize = 112 * u;
-    const kx = r.x + r.w - kanjiSize * 0.6;
-    gradientTone(g, { x: r.x + r.w - kanjiSize * 1.32, y: r.y - 6 * u, w: kanjiSize * 1.38, h: r.h + 4 * u }, 8, (nx, ny) => 0.05 + ny * 0.38);
-    verticalText(g, data.jp, kx, r.y + 4 * u, kanjiSize * 0.74, { outline: 9 * u });
-    monoTag(g, data.label, r.x, r.y, 16 * u);
-    const size = fitSize(ctx, data.title, r.w - kanjiSize * 1.45, 68 * u, "display", "800");
-    ctx.font = font(size, "display", "800");
-    ctx.fillStyle = INK;
-    ctx.fillText(data.title, r.x, r.y + 32 * u + size);
-    brushStroke(g, r.x - 2 * u, r.y + 52 * u + size, r.x + r.w - kanjiSize * 1.4, r.y + 49 * u + size, 6.5 * u);
-    ctx.font = font(21 * u, "ui", "600");
-    ctx.fillStyle = "#2b241f";
-    ctx.fillText("Select a chapter to jump to it", r.x, r.y + 88 * u + size);
+  hand(g, { data }, r) {
+    say(g, data.text, r.x, r.y, r.w, type(g, 20), { family: "label", weight: "600", color: SHU });
   },
 
-  tocEntry(g, { data }, r) {
-    const { ctx, u } = g;
-    const mid = r.y + r.h / 2;
-    const numberSize = Math.min(26 * u, r.h * 0.45);
-    const folio = String(data.pageNumber);
+  contents(g, { data }, r) {
+    const edge = r.y + r.h - sx(g, 78);
+    panel(g, [[-20, -20], [g.W + 20, -20], [g.W + 20, edge - sx(g, 44)], [-20, edge + sx(g, 30)]], (box) => print(g, data.src, box, { focus: [0.5, 0.31], zoom: 1.25, tone: "hard" }));
+    headline(g, data.title, margins(g)[0], edge + sx(g, 34), r.w * 0.86, sx(g, 92), { tilt: -0.07 });
+  },
+
+  contentsRow(g, { data }, r) {
+    const { ctx } = g;
+    const mid = r.y + r.h * 0.6;
+    const size = Math.min(sx(g, 42), r.h * 0.52);
     ctx.save();
-    ctx.textBaseline = "middle";
-    ctx.font = font(numberSize, "label", "600");
-    ctx.textAlign = "right";
+    ctx.textBaseline = "alphabetic";
+    ctx.fillStyle = INK;
+    ctx.font = font(size, "display", "700");
+    ctx.fillText(data.title, r.x, mid + size * 0.34);
     ctx.fillStyle = SHU;
-    ctx.fillText(folio, r.x + r.w, mid + 2 * u);
-    const numberW = ctx.measureText(folio).width;
-
-    ctx.textAlign = "left";
-    const labelSize = Math.min(16 * u, r.h * 0.25);
-    ctx.font = font(labelSize, "label", "600");
-    ctx.fillStyle = "#3e3730";
-    const labelText = data.label ? `${data.label}  ·  ${data.jp}` : data.jp;
-    ctx.fillText(labelText, r.x, r.y + labelSize * 0.9);
-
-    const titleSize = fitSize(ctx, data.title, r.w - numberW - 76 * u, Math.min(31 * u, r.h * 0.46), "display", "700");
-    ctx.font = font(titleSize, "display", "700");
-    ctx.fillStyle = INK;
-    const titleY = r.y + labelSize * 1.85 + titleSize * 0.48;
-    ctx.fillText(data.title, r.x, titleY);
-    const titleW = ctx.measureText(data.title).width;
-
-    // Fine editorial leader rule
-    ctx.strokeStyle = "rgba(20,17,15,0.28)";
-    ctx.lineWidth = 1.2 * u;
-    ctx.setLineDash([2 * u, 6 * u]);
-    ctx.beginPath();
-    ctx.moveTo(r.x + titleW + 14 * u, titleY + 3 * u);
-    ctx.lineTo(r.x + r.w - numberW - 14 * u, titleY + 3 * u);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.restore();
-
-    ctx.save();
-    ctx.strokeStyle = "rgba(20,17,15,0.22)";
-    ctx.lineWidth = 1.1 * u;
-    ctx.beginPath();
-    ctx.moveTo(r.x, r.y + r.h);
-    ctx.lineTo(r.x + r.w, r.y + r.h);
-    ctx.stroke();
+    ctx.textAlign = "right";
+    ctx.font = font(size * 0.94, "label", "600");
+    ctx.fillText(data.page, r.x + r.w, mid + size * 0.34);
     ctx.restore();
   },
 
-  tocFooter(g, _block, r) {
+  prologue(g, { data }) {
     const { ctx, u } = g;
-    dotTone(g, r, 7, 0.12);
-    inkRect(g, r.x, r.y, r.w, r.h, 2.2);
-    const cx = r.x + r.w * 0.5;
-    const cy = r.y + r.h * 0.5;
-    ctx.save();
-    ctx.fillStyle = PAPER;
-    ctx.fillRect(cx - r.w * 0.44, cy - 24 * u, r.w * 0.88, 48 * u);
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 1.6 * u;
-    ctx.strokeRect(cx - r.w * 0.44, cy - 24 * u, r.w * 0.88, 48 * u);
-    ctx.font = font(16.5 * u, "label", "600");
+    const [left, right] = margins(g);
+    const compact = g.page.compact;
+    const edge = sx(g, compact ? 610 : 690);
+    panel(g, [[-20, -20], [g.W + 20, -20], [g.W + 20, edge - sx(g, 46)], [-20, edge + sx(g, 46)]], (box) => print(g, data.src, box, { focus: [0.42, 0.44], zoom: 1.08 }));
+
+    // the thought, drawn as one: a cloud, then two puffs down to him
+    const cx = sx(g, 178);
+    const cy = sx(g, 118);
+    const lobes = [[-104, 8, 46], [-66, -34, 48], [-6, -48, 52], [58, -38, 48], [104, 2, 46], [62, 38, 46], [-4, 46, 50], [-64, 40, 46]];
+    const puffs = [[70, 122, 20], [98, 164, 11]];
+    const cloud = (grow) => {
+      ctx.beginPath();
+      [...lobes, ...puffs].forEach(([x, y, s]) => {
+        ctx.moveTo(cx + (x + s) * u + grow, cy + y * u);
+        ctx.arc(cx + x * u, cy + y * u, s * u + grow, 0, Math.PI * 2);
+      });
+      ctx.fill();
+    };
     ctx.fillStyle = INK;
+    cloud(4.5 * u);
+    ctx.fillStyle = PAPER;
+    cloud(0);
+    ctx.fillRect(cx - 90 * u, cy - 40 * u, 180 * u, 78 * u);
+    ctx.save();
+    ctx.fillStyle = INK;
+    ctx.font = font(sx(g, 40), "label", "600");
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText("◀  Reads right to left  ·  右から左へ", cx, cy + 1 * u);
+    ctx.fillText(data.thought, cx, cy);
     ctx.restore();
+
+    const [first, ...last] = data.name.split(" ");
+    const size = sx(g, compact ? 88 : 92);
+    const nameY = edge + sx(g, 40);
+    headline(g, first, left, nameY, right - left, size, { tilt: -0.045 });
+    headline(g, last.join(" "), left, nameY + size * 0.98, right - left, size, { tilt: -0.045 });
+    let y = nameY + size * 0.98 + sx(g, 26);
+    y = say(g, data.role, left, y, right - left, type(g, 28), { weight: "700" });
+    data.facts.forEach((fact) => {
+      y = say(g, fact, left, y + sx(g, 3), right - left, type(g, 20), { family: "label", color: "#4a4139" });
+    });
   },
 
-  photoPanel(g, { data }, r) {
+  paper(g, { data }, r) {
     const { ctx, u } = g;
-    const photo = data.src ? inkPhoto(data.src, r.w, r.h, { focus: data.focus, tone: data.tone }) : null;
-    if (photo) ctx.drawImage(photo, r.x, r.y, r.w, r.h);
-    else
-      panelClip(g, r, () => {
-        gradientTone(g, r, 8, (nx, ny) => 0.1 + ny * 0.42);
-        focusLines(g, r, r.x + r.w / 2, r.y + r.h / 2, { count: 90, inner: 0.38 });
+    const img = images.get(data.image);
+    const caption = sx(g, data.big ? 62 : 58) * g.k;
+    const ratio = img ? img.naturalWidth / img.naturalHeight : 1.4;
+    const h = Math.min(r.h - caption - sx(g, 22), (r.w * 0.93) / ratio);
+    const w = h * ratio;
+    const cx = r.x + r.w / 2;
+    const cy = r.y + sx(g, 14) + h / 2;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(data.turn);
+    ctx.save();
+    ctx.shadowColor = "rgba(20,17,15,0.42)";
+    ctx.shadowBlur = 16 * u;
+    ctx.shadowOffsetX = 5 * u;
+    ctx.shadowOffsetY = 8 * u;
+    ctx.fillStyle = "#fbf8f1";
+    ctx.fillRect(-w / 2 - 8 * u, -h / 2 - 8 * u, w + 16 * u, h + 16 * u);
+    ctx.restore();
+    print(g, data.image, { x: -w / 2, y: -h / 2, w, h }, {});
+    // held down with tape
+    ctx.fillStyle = "rgba(217,196,140,0.72)";
+    ctx.rotate(-0.05);
+    ctx.fillRect(-sx(g, 44), -h / 2 - sx(g, 20), sx(g, 88), sx(g, 27));
+    ctx.restore();
+    const y = cy + h / 2 + sx(g, data.big ? 30 : 24);
+    const size = type(g, data.big ? 27 : 23);
+    const x = data.big ? cx - w * 0.46 : r.x + sx(g, 12);
+    const end = say(g, data.name, x, y, r.w, size, { weight: "700", max: 1 });
+    say(g, [data.big && data.issuer, data.issued].filter(Boolean).join(", ") || data.issuer, x, end - size * 0.12, r.w, type(g, 18), { family: "label", color: "#4a4139", max: 1 });
+  },
+
+  ledger(g, { data }, r) {
+    if (!data.title) {
+      let y = r.y;
+      data.rows.forEach((row) => {
+        const size = type(g, 20);
+        say(g, row.name, r.x, y, r.w, size, { weight: "700", max: 1 });
+        const { ctx } = g;
+        ctx.font = font(size, "ui", "700");
+        const w = ctx.measureText(row.name).width;
+        say(g, row.note ?? "", r.x + w + sx(g, 12), y + size * 0.08, r.w - w, type(g, 17), { family: "label", color: "#4a4139", max: 1 });
+        y += size * 1.42;
       });
+      return;
+    }
+    const top = say(g, data.title, r.x, r.y, r.w, type(g, 25), { family: "label", weight: "600", color: SHU }) + sx(g, 6);
+    const columns = g.page.compact ? 1 : 2;
+    const perColumn = Math.ceil(data.rows.length / columns);
+    const each = Math.min((r.y + r.h - top) / perColumn, type(g, 108));
+    const width = r.w / columns - sx(g, columns > 1 ? 16 : 0);
+    data.rows.forEach((row, i) => {
+      const x = r.x + Math.floor(i / perColumn) * (width + sx(g, 28));
+      const end = say(g, row.name, x, top + (i % perColumn) * each, width, type(g, 21), { weight: "700", leading: 1.15, max: 2 });
+      say(g, row.note ?? "", x, end + sx(g, 2), width, type(g, 17), { family: "label", color: "#4a4139", leading: 1.2, max: 2 });
+    });
+  },
 
-    if (data.sfx) {
+  prize(g, { data }, r) {
+    const [left, right] = margins(g);
+    const compact = g.page.compact;
+    const edge = r.y + (compact ? sx(g, 400) : r.h * 0.6);
+    panel(g, [[-20, r.y + sx(g, 24)], [g.W + 20, r.y - sx(g, 6)], [g.W + 20, edge - sx(g, 26)], [-20, edge + sx(g, 22)]], (box) => print(g, data.src, box, { focus: [0.5, 0.45], zoom: compact ? 1 : 1.02 }));
+    const { ctx } = g;
+    if (data.badge) {
+      const size = sx(g, compact ? 220 : 170);
       ctx.save();
-      ctx.translate(r.x + r.w * 0.83, r.y + r.h * 0.19);
-      ctx.rotate(-0.14);
-      outlinedText(g, data.sfx, 0, 0, 50 * u, { fill: INK, stroke: PAPER, strokeWidth: 0.22, family: "kanji", align: "center", baseline: "middle" });
+      ctx.translate(left - sx(g, 6), edge + size * 0.46);
+      ctx.rotate(-0.1);
+      outlinedText(g, data.badge, 0, 0, fitSize(ctx, data.badge, right - left, size, "display", "800"), { fill: SHU, stroke: PAPER, strokeWidth: 0.16 });
       ctx.restore();
     }
-    inkRect(g, r.x, r.y, r.w, r.h, 3.2);
+    const x = compact ? left : left + sx(g, 316);
+    let y = edge + sx(g, compact ? 150 : 78);
+    const width = right - x;
+    const size = fitSize(ctx, data.name, width, sx(g, compact ? 66 : 50), "display", "800");
+    y = say(g, data.name, x, y, width, size, { family: "display", weight: "800", leading: 1.12 });
+    y = say(g, data.line ?? data.note ?? "", x, y + sx(g, 6), width, type(g, 20), {});
+    openCue(g, right, y + sx(g, 24));
+  },
 
-
-    // Editorial architectural callout box (replaces Comic Neue balloon)
-    if (data.callout) {
-      const boxW = r.w * 0.44;
-      const boxH = 56 * u;
-      const bx = r.x + 14 * u;
-      const by = r.y + 14 * u;
+  chapter(g, { data }, r) {
+    const { ctx } = g;
+    const edge = r.y + r.h - sx(g, 40);
+    panel(g, [[-20, -20], [g.W + 20, -20], [g.W + 20, edge - sx(g, 62)], [-20, edge + sx(g, 30)]], (box) => {
+      fill(g, box, INK);
+      focusLines(g, box, g.W * 0.72, r.h * 0.36, { count: 96, inner: 0.5, color: PAPER, width: 1.1, alpha: 0.85 });
+      if (data.jp) verticalText(g, data.jp, g.W - sx(g, 78), sx(g, 22), Math.min(sx(g, 98), r.h * 0.21), { color: SHU });
+      const [first, ...rest] = data.title.split(" ");
       ctx.save();
-      ctx.fillStyle = PAPER;
-      ctx.fillRect(bx, by, boxW, boxH);
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 2.4 * u;
-      ctx.strokeRect(bx, by, boxW, boxH);
-      ctx.fillStyle = SHU;
-      ctx.fillRect(bx + 5 * u, by + 5 * u, 32 * u, boxH - 10 * u);
-      ctx.fillStyle = PAPER;
-      ctx.font = font(16 * u, "kanji");
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(data.callout.jp[0], bx + 21 * u, by + boxH / 2);
-      ctx.fillStyle = INK;
-      ctx.font = font(21 * u, "ui", "700");
-      ctx.textAlign = "left";
-      ctx.fillText(`“${data.callout.text}”`, bx + 46 * u, by + boxH / 2 + 1 * u);
+      ctx.translate(sx(g, 26), r.h * 0.56);
+      ctx.rotate(-0.09);
+      const big = fitSize(ctx, first, g.W * 0.74, sx(g, 220), "display", "800");
+      outlinedText(g, first, 0, 0, big, { fill: PAPER, stroke: INK, strokeWidth: 0.12 });
+      outlinedText(g, rest.join(" "), sx(g, 8), big * 0.62, big * 0.58, { fill: PAPER, stroke: INK, strokeWidth: 0.16 });
       ctx.restore();
-    }
+    });
   },
 
-  // Clean non-overlapping profile bio plate
-  nameCard(g, { data }, r) {
-    const { ctx, u } = g;
-    const titleZoneH = r.h * 0.35;
-    panelClip(g, { x: r.x, y: r.y, w: r.w, h: titleZoneH }, () =>
-      speedLines(g, { x: r.x, y: r.y, w: r.w, h: titleZoneH }, 0, { count: 28, fade: 0.85, alpha: 0.32 })
-    );
-    const nameFit = fitWrapped(ctx, data.name, r.w * 0.96, titleZoneH, 60 * u, "display", "800", 2, 1.02);
-    let y = r.y + nameFit.size * 0.92;
-    nameFit.lines.forEach((line) => {
-      outlinedText(g, line, r.x, y, nameFit.size, { fill: INK, stroke: PAPER, strokeWidth: 0.18, family: "display", weight: "800" });
-      y += nameFit.size * 1.02;
-    });
-
-    // Hairline divider cleanly separates name from role block
-    const boxY = Math.max(y + 6 * u, r.y + titleZoneH + 6 * u);
-    ctx.save();
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 1.6 * u;
-    ctx.beginPath();
-    ctx.moveTo(r.x, boxY);
-    ctx.lineTo(r.x + r.w, boxY);
-    ctx.stroke();
-
-    // Role in crisp Zen Kaku Gothic
-    const roleSize = fitSize(ctx, data.role, r.w * 1.75, 20 * u, "ui", "700", 16 * u);
-    ctx.font = font(roleSize, "ui", "700");
-    ctx.fillStyle = INK;
-    const roleLines = wrapText(ctx, data.role, r.w - 8 * u).slice(0, 2);
-    roleLines.forEach((line, i) => ctx.fillText(line, r.x, boxY + 28 * u + i * 27 * u));
-
-    const metaY = boxY + 28 * u + roleLines.length * 27 * u + 10 * u;
-    monoTag(g, data.college, r.x, metaY, 15.5 * u, { bg: INK, fg: PAPER });
-    if (data.location) {
-      monoTag(g, data.location, r.x + r.w, metaY, 15.5 * u, { bg: PAPER, fg: INK, border: INK, align: "right" });
-    }
-    ctx.restore();
+  project(g, { data }, r) {
+    PROJECT[data.template](g, data, r);
   },
 
-  badge(g, { data }, r) {
-    const { ctx, u } = g;
-    ctx.save();
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.2 * u;
-    ctx.strokeRect(r.x, r.y + 4 * u, r.w, r.h - 8 * u);
-    ctx.fillStyle = SHU;
-    ctx.fillRect(r.x + 8 * u, r.y + 12 * u, 10 * u, r.h - 24 * u);
-    ctx.fillStyle = INK;
-    ctx.font = font(22 * u, "ui", "700");
-    ctx.textBaseline = "middle";
-    ctx.textAlign = "left";
-    ctx.fillText(data.text, r.x + 30 * u, r.y + r.h / 2 + 1 * u);
-    if (data.colophon) {
-      ctx.font = font(14 * u, "label", "600");
-      ctx.fillStyle = "#3e3730";
-      ctx.textAlign = "right";
-      ctx.fillText(data.colophon, r.x + r.w - 14 * u, r.y + r.h / 2 + 1 * u);
-    }
-    ctx.restore();
+  storyCover(g, { data }, r) {
+    const [left, right] = margins(g);
+    const edge = r.y + r.h * (g.page.compact ? 0.7 : 0.74);
+    panel(g, [[-20, -20], [g.W + 20, -20], [g.W + 20, edge - sx(g, 40)], [-20, edge + sx(g, 26)]], (box) => ART[data.art]?.(g, box));
+    const base = edge + sx(g, 34);
+    headline(g, data.title, left, base, (right - left) * 0.98, sx(g, 112), { tilt: -0.05 });
+    const end = say(g, data.story.intro, left, base + sx(g, 26), right - left, type(g, 23), { family: "label", weight: "500", leading: 1.3 });
+    openCue(g, right, Math.min(end + sx(g, 22), r.y + r.h - sx(g, 2)));
   },
 
-  certCard(g, { data }, r) {
-    const { ctx, u } = g;
-    const flip = data.index % 2 === 1;
-    const sealW = r.w * 0.25;
-    const sealRect = { x: flip ? r.x + r.w - sealW : r.x, y: r.y, w: sealW, h: r.h };
-    gradientTone(g, sealRect, 7, (nx, ny) => 0.1 + (flip ? nx : 1 - nx) * 0.2 + ny * 0.18);
-    const sx = sealRect.x + sealW / 2;
-    const sy = r.y + r.h / 2;
-    const sr = Math.min(sealW, r.h) * 0.33;
-    ctx.save();
-    ctx.fillStyle = PAPER;
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.4 * u;
-    ctx.beginPath();
-    ctx.arc(sx, sy, sr, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.strokeStyle = SHU;
-    ctx.lineWidth = 1.4 * u;
-    ctx.beginPath();
-    ctx.arc(sx, sy, sr - 6 * u, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
-    verticalText(g, "修了", sx, sy - sr * 0.78, sr * 0.7, { color: SHU });
-    inkRect(g, r.x, r.y, r.w, r.h, 2.8);
-
-    const textX = flip ? r.x + 22 * u : r.x + sealW + 22 * u;
-    const textW = r.w - sealW - 44 * u;
-    monoTag(g, `No. ${data.index + 1}`, textX, r.y + 18 * u, 14.5 * u, { bg: PAPER, fg: SHU, border: SHU });
-    if (data.certificateUrl) {
-      monoTag(g, data.certificateUrl.startsWith("http") ? "Verify ↗" : "View ↗", textX + textW, r.y + 18 * u, 13.5 * u, { bg: SHU, fg: PAPER, align: "right" });
-    }
-    const nameFit = fitWrapped(ctx, data.name, textW, r.h * 0.44, 34 * u, "display", "700", 2);
-    ctx.save();
-    ctx.fillStyle = INK;
-    ctx.font = font(nameFit.size, "display", "700");
-    let y = r.y + 62 * u + nameFit.size * 0.72;
-    nameFit.lines.forEach((line) => {
-      ctx.fillText(line, textX, y);
-      y += nameFit.size * 1.06;
-    });
-    if (data.issuer) {
-      ctx.font = font(18.5 * u, "ui", "600");
-      ctx.fillStyle = "#2b241f";
-      const meta = data.issued ? `Issued by ${data.issuer} · ${data.issued}` : `Issued by ${data.issuer}`;
-      ctx.fillText(meta, textX, r.y + r.h - 22 * u);
-    }
-    ctx.restore();
-  },
-
-  hackCard(g, { data }, r) {
-    const { ctx, u } = g;
-    panelClip(g, r, () => {
-      gradientTone(g, { x: r.x + r.w * 0.8, y: r.y, w: r.w * 0.2, h: r.h }, 8, (nx) => nx * 0.24);
-    });
-    inkRect(g, r.x, r.y, r.w, r.h, 2.6);
-    const idxTag = `No. ${data.index + 1}`;
-    const tagBox = monoTag(g, idxTag, r.x + 14 * u, r.y + 14 * u, 14.5 * u, { bg: INK, fg: PAPER });
-    if (data.images?.length) monoTag(g, "Open", r.x + r.w - 14 * u, r.y + 14 * u, 13.5 * u, { bg: INK, fg: PAPER, align: "right" });
-    const nameFit = fitWrapped(ctx, data.name, r.w * 0.74 - tagBox.w, Math.min(r.h * 0.56, r.h - 50 * u), 28 * u, "display", "700", 2);
-    ctx.save();
-    ctx.fillStyle = INK;
-    ctx.font = font(nameFit.size, "display", "700");
-    const textX = r.x + tagBox.w + 26 * u;
-    let y = r.y + 14 * u + nameFit.size * 0.85;
-    nameFit.lines.forEach((line) => {
-      ctx.fillText(line, textX, y);
-      y += nameFit.size * 1.05;
-    });
-    if (data.note) {
-      ctx.font = font(18.5 * u, "ui", "600");
-      ctx.fillStyle = SHU;
-      ctx.fillText(data.note, textX, r.y + r.h - 14 * u);
-    }
-    ctx.restore();
-  },
-
-  splash(g, { data }, r) {
-    const { ctx, u } = g;
-    panelClip(g, r, () => {
-      ctx.fillStyle = PAPER;
-      ctx.fillRect(r.x, r.y, r.w, r.h);
-      gradientTone(g, r, 8, (nx, ny) => 0.48 - ny * 0.44 + (1 - nx) * 0.08);
-    });
-    inkRect(g, r.x, r.y, r.w, r.h, 3.4);
-    monoTag(g, data.label, r.x + 18 * u, r.y + 18 * u, 16 * u, { bg: INK, fg: PAPER });
-
-    // Kanji chapter cartouche on top right
-    const kanjiSize = 46 * u;
-    const kh = [...data.kanji].length * kanjiSize * 1.04 + kanjiSize * 0.28;
-    ctx.save();
-    ctx.fillStyle = PAPER;
-    ctx.fillRect(r.x + r.w - kanjiSize * 1.48, r.y + 14 * u, kanjiSize * 1.24, kh);
-    ctx.restore();
-    inkRect(g, r.x + r.w - kanjiSize * 1.48, r.y + 14 * u, kanjiSize * 1.24, kh, 2.2);
-    verticalText(g, data.kanji, r.x + r.w - kanjiSize * 0.86, r.y + 14 * u + kanjiSize * 0.1, kanjiSize);
-
-    const titleSize = fitSize(ctx, data.title, r.w * 0.72, 102 * u, "display", "800");
-    outlinedText(g, data.title, r.x + 20 * u, r.y + r.h * 0.62, titleSize, { fill: PAPER, stroke: INK, strokeWidth: 0.18, family: "display", weight: "800" });
-
-    ctx.save();
-    if (data.arcTitle) {
-      ctx.font = font(22 * u, "ui", "700");
-      const arcW = ctx.measureText(data.arcTitle).width;
-      const ay = r.y + r.h * 0.62 + 34 * u;
-      ctx.fillStyle = PAPER;
-      ctx.fillRect(r.x + 16 * u, ay - 22 * u, arcW + 20 * u, 30 * u);
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 1.6 * u;
-      ctx.strokeRect(r.x + 16 * u, ay - 22 * u, arcW + 20 * u, 30 * u);
-      ctx.fillStyle = INK;
-      ctx.fillText(data.arcTitle, r.x + 26 * u, ay);
-    }
-    const countText = `${data.count} ${data.count === 1 ? "project" : "projects"}`;
-    monoTag(g, countText, r.x + r.w - 18 * u, r.y + r.h - 42 * u, 14.5 * u, { bg: PAPER, fg: INK, border: INK, align: "right" });
-    if (data.jp) monoTag(g, data.jp, r.x + 20 * u, r.y + r.h - 42 * u, 14.5 * u, { bg: SHU, fg: PAPER });
-    ctx.restore();
-  },
-
-  // Zero-collision two-column manga dossier card + bespoke vector-ink schematic!
-  projectPanel(g, { data }, r) {
-    const { ctx, u } = g;
-    const inverted = data.variant === 2;
-    const bg = inverted ? INK : PAPER;
-    const fg = inverted ? PAPER : INK;
-    const subFg = inverted ? "rgba(242,237,226,0.9)" : "#241e19";
-
-    panelClip(g, r, () => {
-      ctx.fillStyle = bg;
-      ctx.fillRect(r.x, r.y, r.w, r.h);
-      // Halftone accent strictly in the right graphic zone so typography stays razor-sharp
-      if (data.variant === 1) {
-        gradientTone(g, { x: r.x + r.w * 0.68, y: r.y, w: r.w * 0.32, h: r.h }, 7, (nx, ny) => Math.max(0, nx * 0.22 - ny * 0.14));
-      } else if (data.variant === 3) {
-        gradientTone(g, { x: r.x + r.w * 0.68, y: r.y, w: r.w * 0.32, h: r.h }, 7, (nx, ny) => nx * ny * 0.24);
-      }
-    });
-    inkRect(g, r.x, r.y, r.w, r.h, 3.2, fg);
-
-    const pad = 14 * u;
-    const figW = Math.min(r.w * 0.3, r.h * 0.88);
-    const leftW = r.w - figW - pad * 3;
-    const lx = r.x + pad;
-
-    // 1. Top metadata row: [NO.01] + crisp editorial note badge
-    const idxStr = `No. ${data.number}`;
-    const idxTag = monoTag(g, idxStr, lx, r.y + pad, 14 * u, { bg: inverted ? SHU : INK, fg: PAPER });
-    if (data.note) {
-      ctx.save();
-      ctx.font = font(17 * u, "ui", "600");
-      ctx.fillStyle = inverted ? "#e7c877" : SHU;
-      ctx.textBaseline = "middle";
-      const noteText = wrapText(ctx, data.note, leftW - idxTag.w - 14 * u)[0] ?? "";
-      ctx.fillText(noteText, lx + idxTag.w + 10 * u, r.y + pad + idxTag.h / 2);
-      ctx.restore();
-    }
-
-    // 2. Title strictly bounded below top row
-    const titleTop = r.y + pad + idxTag.h + 7 * u;
-    const maxTitleH = data.description ? r.h * 0.28 : r.h * 0.44;
-    const fit = fitWrapped(ctx, data.title, leftW, maxTitleH, 32 * u, "display", "800", 2, 1.04);
-    ctx.save();
-    ctx.fillStyle = fg;
-    ctx.font = font(fit.size, "display", "800");
-    let ty = titleTop + fit.size * 0.84;
-    fit.lines.forEach((line) => {
-      ctx.fillText(line, lx, ty);
-      ty += fit.size * 1.04;
-    });
-    ctx.restore();
-
-    // 3. Description cleanly bounded between title and stack pills
-    const stackRowH = 26 * u;
-    const descTop = ty + 3 * u;
-    const descBottom = r.y + r.h - pad - (data.stack?.length ? stackRowH + 8 * u : 0);
-    if (data.description && descBottom - descTop > 20 * u) {
-      ctx.save();
-      ctx.font = font(15.2 * u, "ui", "500");
-      ctx.fillStyle = subFg;
-      ctx.textBaseline = "top";
-      const lines = wrapText(ctx, data.description, leftW);
-      const lineH = 19 * u;
-      const maxLines = Math.max(1, Math.floor((descBottom - descTop) / lineH));
-      lines.slice(0, maxLines).forEach((line, i) => {
-        const out = i === maxLines - 1 && lines.length > maxLines ? `${line.slice(0, -3)}…` : line;
-        ctx.fillText(out, lx, descTop + i * lineH);
-      });
-      ctx.restore();
-    }
-
-    // 4. High-contrast tech stack pills at bottom-left
-    if (data.stack?.length) {
-      let sx = lx;
-      const sy = r.y + r.h - pad - 22 * u;
-      for (const item of data.stack.slice(0, 4)) {
-        ctx.font = font(13 * u, "label", "600");
-        const estW = ctx.measureText(item).width + 14 * u;
-        if (sx + estW > lx + leftW + 4 * u) break;
-        const t = monoTag(g, item, sx, sy, 13 * u, {
-          bg: inverted ? "rgba(242,237,226,0.14)" : PAPER,
-          fg,
-          border: inverted ? "rgba(242,237,226,0.5)" : "rgba(20,17,15,0.45)",
-          padX: 0.45
-        });
-        sx += t.w + 6 * u;
-      }
-    }
-
-    // 5. Right-hand bespoke vector-ink technical schematic + open affordance
-    const figRect = {
-      x: r.x + r.w - figW - pad,
-      y: r.y + pad,
-      w: figW,
-      h: r.h - pad * 2 - 28 * u
+  beat(g, { data }, r) {
+    const [left, right] = margins(g);
+    const words = (x, y, width) => {
+      if (data.time) y = say(g, data.time, x, y, width, type(g, 20), { family: "label", weight: "600", color: SHU }) + sx(g, 4);
+      say(g, data.text, x, y, width, type(g, 22), { family: "label", weight: "500", leading: 1.3 });
     };
-    drawProjectFigure(g, figRect, data.figure, inverted);
-
-    // Inspect dossier tag at bottom-right
-    monoTag(g, "Open", r.x + r.w - pad, r.y + r.h - pad - 22 * u, 13.5 * u, {
-      bg: inverted ? PAPER : INK,
-      fg: inverted ? INK : PAPER,
-      align: "right",
-      padX: 0.55
-    });
-  },
-
-  teaser(g, { data }, r) {
-    const { ctx, u } = g;
-    panelClip(g, r, () => {
-      ctx.fillStyle = INK;
-      ctx.fillRect(r.x, r.y, r.w, r.h);
-      // Clean architectural dot-grid blueprint
-      ctx.fillStyle = "rgba(242, 237, 226, 0.14)";
-      const step = 22 * u;
-      for (let y = r.y + step; y < r.y + r.h; y += step) {
-        for (let x = r.x + step; x < r.x + r.w; x += step) {
-          ctx.fillRect(x, y, 1.5 * u, 1.5 * u);
-        }
-      }
-      gradientTone(g, { x: r.x, y: r.y + r.h * 0.68, w: r.w, h: r.h * 0.32 }, 9, (nx, ny) => ny * 0.35, "rgba(242,237,226,0.16)");
-    });
-    inkRect(g, r.x, r.y, r.w, r.h, 3.4);
-
-    const pad = 28 * u;
-    monoTag(g, data.arc?.label ?? "Next volume", r.x + pad, r.y + pad, 16 * u, { bg: SHU, fg: PAPER });
-
-    // Vertical Japanese "続く" seal box
-    const ts = 66 * u;
-    ctx.save();
-    ctx.fillStyle = PAPER;
-    ctx.fillRect(r.x + r.w - ts * 1.45, r.y + pad, ts * 1.15, ts * 2.35);
-    ctx.restore();
-    verticalText(g, "続く", r.x + r.w - ts * 0.87, r.y + pad + ts * 0.1, ts);
-
-    const size = fitSize(ctx, data.title, r.w * 0.68, 92 * u, "display", "800");
-    outlinedText(g, data.title, r.x + pad, r.y + r.h * 0.42, size, { fill: PAPER, stroke: INK, strokeWidth: 0.14, family: "display", weight: "800" });
-
-    ctx.save();
-    if (data.arc?.subtitle) {
-      ctx.font = font(29 * u, "ui", "700");
-      ctx.fillStyle = "#d4ae58";
-      ctx.fillText(data.arc.subtitle, r.x + pad, r.y + r.h * 0.42 + 44 * u);
+    const top = r.y + sx(g, r.y < 1 ? -20 : 12);
+    const foot = r.y + r.h - sx(g, 12);
+    if (g.page.compact) {
+      const edge = r.y + r.h * (r.h > g.H * 0.6 ? 0.74 : 0.57);
+      const fall = sx(g, data.seed % 2 ? 22 : -22);
+      panel(g, [[-20, top], [g.W + 20, top], [g.W + 20, edge - fall], [-20, edge + fall]], (box) => ART[data.art]?.(g, box));
+      return words(left, edge + sx(g, 38), right - left);
     }
-
-    // Horizon milestone ledger
-    const notes = data.arc?.notes ?? [];
-    notes.forEach((n, i) => {
-      const ny = r.y + r.h * 0.62 + i * 42 * u;
-      ctx.strokeStyle = "rgba(242,237,226,0.22)";
-      ctx.lineWidth = 1 * u;
-      ctx.beginPath();
-      ctx.moveTo(r.x + pad, ny + 18 * u);
-      ctx.lineTo(r.x + r.w - pad, ny + 18 * u);
-      ctx.stroke();
-      ctx.font = font(15.5 * u, "label", "600");
-      ctx.fillStyle = "#d4ae58";
-      ctx.fillText(i + 1, r.x + pad, ny);
-      ctx.font = font(20 * u, "ui", "600");
-      ctx.fillStyle = PAPER;
-      ctx.fillText(n, r.x + pad + 32 * u, ny);
-    });
-
-    monoTag(g, `${data.jp} · In progress`, r.x + pad, r.y + r.h - pad - 28 * u, 15 * u, { bg: PAPER, fg: INK });
-    ctx.restore();
+    // art and words trade sides down the page, with a slanted cut between them
+    const artLeft = data.seed % 2 === 1;
+    const cut = g.W * (artLeft ? 0.57 : 0.43);
+    const lean = sx(g, 26);
+    const points = artLeft ? [[-20, top], [cut + lean, top], [cut - lean, foot], [-20, foot]] : [[cut + lean, top], [g.W + 20, top], [g.W + 20, foot], [cut - lean, foot]];
+    panel(g, points, (box) => ART[data.art]?.(g, box));
+    const textX = artLeft ? cut + lean + sx(g, 18) : left;
+    const textW = artLeft ? right - textX : cut - lean - sx(g, 16) - left;
+    const { ctx } = g;
+    ctx.font = font(type(g, 22), "label", "500");
+    const height = wrapText(ctx, data.text, textW).length * type(g, 22) * 1.3 + (data.time ? type(g, 20) * 1.34 + sx(g, 4) : 0);
+    words(textX, (r.y + r.y + r.h) / 2 - height / 2, textW);
   },
 
-  interlude(g, { data }, r) {
-    const rand = g.rand;
-    const split = 0.36 + rand() * 0.08;
-    const a = { x: r.x, y: r.y, w: r.w, h: r.h * split - 9 * g.u };
-    const b = { x: r.x, y: r.y + r.h * split + 9 * g.u, w: r.w * 0.48, h: r.h * (1 - split) - 9 * g.u };
-    const c = { x: r.x + r.w * 0.52, y: b.y, w: r.w * 0.48, h: b.h };
-    panelClip(g, a, () => speedLines(g, a, data.seed % 2 ? 0.18 : -0.18, { count: 48, alpha: 0.7 }));
-    panelClip(g, b, () => gradientTone(g, b, 7, (nx, ny) => ny * 0.6));
-    panelClip(g, c, () => {
-      g.ctx.fillStyle = INK;
-      g.ctx.fillRect(c.x, c.y, c.w, c.h);
-      focusLines(g, c, c.x + c.w / 2, c.y + c.h / 2, { count: 64, inner: 0.32, color: PAPER, width: 0.6 });
+  // a pause between chapters
+  interlude(g, { data }) {
+    const { W, H } = g;
+    const cut = H * (0.4 + g.rand() * 0.14);
+    panel(g, [[-20, -20], [W + 20, -20], [W + 20, cut - H * 0.05], [-20, cut + H * 0.03]], (box) => {
+      fill(g, box, INK);
+      focusLines(g, box, W * (0.3 + 0.4 * (data.seed % 2)), cut * 0.5, { count: 110, inner: 0.4, color: PAPER, width: 1.4 });
     });
-    [a, b, c].forEach((p) => inkRect(g, p.x, p.y, p.w, p.h, 3));
+    panel(g, [[-20, cut + H * 0.045], [W + 20, cut - H * 0.035], [W + 20, H + 20], [-20, H + 20]], (box) => inkTree(g, box));
+  },
+
+  contactArt(g, { data }, r) {
+    const edge = r.y + r.h - sx(g, 62);
+    panel(g, [[-20, -20], [g.W + 20, -20], [g.W + 20, edge + sx(g, 26)], [-20, edge - sx(g, 40)]], (box) => print(g, data.src, box, { focus: [0.5, 0.27], zoom: 1.02, tone: "soft" }));
+    headline(g, data.title, margins(g)[0], edge + sx(g, 26), r.w * 0.8, sx(g, 96), { tilt: 0.05 });
   },
 
   contactRow(g, { data }, r) {
-    const { ctx, u } = g;
-    inkRect(g, r.x, r.y, r.w, r.h, 2.2);
-    const s = r.h * 0.78;
-    const sx = r.x + (r.h - s) / 2;
-    const sy = r.y + (r.h - s) / 2;
-    ctx.save();
-    ctx.fillStyle = INK;
-    ctx.fillRect(sx, sy, s, s);
-    ctx.fillStyle = PAPER;
-    ctx.font = font(s * 0.4, "kanji");
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    const [a, b] = [...data.jp];
-    ctx.fillText(a, sx + s / 2, sy + s * 0.29);
-    if (b) ctx.fillText(b, sx + s / 2, sy + s * 0.72);
-
-    const tx = sx + s + 18 * u;
-    ctx.fillStyle = SHU;
-    ctx.textAlign = "left";
-    ctx.font = font(15 * u, "label", "600");
-    ctx.textBaseline = "alphabetic";
-    ctx.fillText(data.label, tx, r.y + r.h * 0.36);
-
-    ctx.fillStyle = INK;
-    const valueSize = fitSize(ctx, data.value, r.x + r.w - tx - 48 * u, 22.5 * u, "ui", "700");
-    ctx.font = font(valueSize, "ui", "700");
-    ctx.fillText(data.value, tx, r.y + r.h * 0.77);
-
-    const ax = r.x + r.w - 28 * u;
-    const ay = r.y + r.h / 2;
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.6 * u;
-    ctx.beginPath();
-    ctx.moveTo(ax - 8 * u, ay + 8 * u);
-    ctx.lineTo(ax + 8 * u, ay - 8 * u);
-    ctx.moveTo(ax - 3 * u, ay - 8 * u);
-    ctx.lineTo(ax + 8 * u, ay - 8 * u);
-    ctx.lineTo(ax + 8 * u, ay + 3 * u);
-    ctx.stroke();
-    ctx.restore();
+    const { ctx } = g;
+    const label = type(g, 18);
+    const top = r.y + r.h * 0.5 - type(g, 24);
+    say(g, data.label, r.x, top, r.w, label, { family: "label", weight: "600", color: SHU, max: 1 });
+    const size = fitSize(ctx, data.value, r.w - sx(g, 58), type(g, 27), "ui", "700");
+    say(g, data.value, r.x, top + label * 1.2, r.w, size, { weight: "700", max: 1 });
+    handArrow(g, r.x + r.w - sx(g, 36), top + label * 1.2 + size * 0.55, sx(g, 34), INK);
   },
 
-  closing(g, { data }, r) {
-    const { ctx, u } = g;
-    const panel = { x: r.x, y: r.y, w: r.w, h: r.h * CLOSING_PANEL };
-    const photo = data.src ? inkPhoto(data.src, panel.w, panel.h, CLOSING_INK) : null;
-    if (photo) ctx.drawImage(photo, panel.x, panel.y, panel.w, panel.h);
-    else
-      panelClip(g, panel, () => {
-        gradientTone(g, panel, 7, (nx, ny) => 0.1 + ny * 0.35);
-        focusLines(g, panel, panel.x + panel.w / 2, panel.y + panel.h * 0.45, { count: 90, inner: 0.35 });
-      });
-    inkRect(g, panel.x, panel.y, panel.w, panel.h, 3.4);
-
-    const cy = r.y + r.h * 0.895;
-    const cx = r.x + r.w / 2;
-    const cr = 38 * u;
-    ctx.save();
-    ctx.strokeStyle = SHU;
-    ctx.lineWidth = 3.2 * u;
-    ctx.beginPath();
-    ctx.arc(cx, cy, cr, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.font = font(42 * u, "kanji");
-    ctx.fillStyle = SHU;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText("完", cx, cy + 2 * u);
-
-    ctx.font = font(15 * u, "label", "600");
-    ctx.fillStyle = "#3a322b";
-    ctx.fillText(`${data.name ?? ""}  ·  Vol. 1`, cx, r.y + r.h - 3 * u);
-    ctx.restore();
-
-    brushStroke(g, r.x + r.w * 0.06, cy, cx - cr - 18 * u, cy - 2 * u, 5 * u);
-    brushStroke(g, cx + cr + 18 * u, cy - 2 * u, r.x + r.w * 0.94, cy, 5 * u);
+  closing(g, { data }) {
+    const { W, H } = g;
+    const box = { x: 0, y: 0, w: W, h: H };
+    if (!print(g, data.src, box, { focus: [0.5, 0.62], zoom: 1.12, tone: "soft" })) inkTree(g, box);
+    verticalText(g, "続く", W - sx(g, 104), sx(g, 46), sx(g, 134), { color: PAPER, outline: sx(g, 16), outlineColor: INK });
+    headline(g, data.next, margins(g)[0], H - sx(g, 118), W * 0.86, sx(g, 104), { tilt: -0.05, fill: PAPER, stroke: INK });
+    g.ctx.save();
+    g.ctx.translate(margins(g)[0], H - sx(g, 62));
+    g.ctx.rotate(-0.05);
+    outlinedText(g, "to be continued", 0, 0, sx(g, 44), { family: "label", weight: "600", fill: PAPER, stroke: INK, strokeWidth: 0.26 });
+    g.ctx.restore();
   }
 };
 
@@ -1443,7 +1105,7 @@ export const renderPage = (page, height) => {
   const ctx = canvas.getContext("2d");
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
-  const g = { ctx, W, H, u: H / 1000, rand: seeded(page.index * 7919 + 101), page };
+  const g = { ctx, W, H, u: H / 1000, k: page.compact ? 1.26 : 1, rand: seeded(page.index * 7919 + 101), page };
   paper(g);
   page.blocks.forEach((block) => {
     const [x, y, w, h] = block.rect;
@@ -1465,10 +1127,10 @@ export const renderSketchPage = (page, height) => {
   page.blocks.forEach((block) => {
     const [x, y, w, h] = block.rect;
     const r = { x: x * W, y: y * H, w: w * W, h: h * H };
-    if (block.kind === "tocEntry" || block.kind === "contactRow") {
+    if (block.kind === "contentsRow" || block.kind === "contactRow") {
       ctx.fillStyle = INK;
       ctx.fillRect(r.x, r.y + r.h * 0.45, r.w * 0.6, Math.max(2, r.h * 0.12));
-    } else if (block.kind === "header" || block.kind === "tocHeader") {
+    } else if (block.kind === "heading" || block.kind === "hand" || block.kind === "ledger") {
       ctx.fillStyle = INK;
       ctx.fillRect(r.x, r.y + r.h * 0.35, r.w * 0.7, r.h * 0.25);
     } else {

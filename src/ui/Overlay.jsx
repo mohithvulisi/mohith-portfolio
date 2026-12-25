@@ -7,6 +7,7 @@ import { portfolio } from "../content/portfolio";
 import { ensoSize, maxDpr, prefersReducedMotion } from "../utils/device";
 import { runEnso } from "./enso";
 import { lift } from "./lift";
+import { Story } from "./Story";
 import EnsoWorker from "./enso.worker.js?worker&inline"; // inline: a download could arrive after the main thread is already busy
 
 const Icon = ({ name }) => {
@@ -238,6 +239,7 @@ const DetailModal = () => {
           {item.note && <p className="detail__note">{item.note}</p>}
 
           {item.description && <p className="detail__body">{item.description}</p>}
+          {item.story && <Story story={item.story} />}
 
           {item.stack?.length > 0 && (
             <div className="detail__section">
@@ -332,12 +334,14 @@ const HitButtons = () => {
   );
 };
 
-const chapterOf = (spread) => [...book.toc].reverse().find((entry) => entry.spread <= spread) ?? book.toc[0];
+const chapterOf = (page) => [...book.toc].reverse().find((entry) => entry.pageIndex <= page) ?? book.toc[0];
 const CHAPTER_STARTS = new Set(book.toc.map((entry) => entry.pageIndex));
 
 const ForeEdge = () => {
   const spread = useStore((s) => s.spread);
   const busy = useStore((s) => s.busy);
+  const singlePage = useStore((s) => s.singlePage);
+  const pageSide = useStore((s) => s.pageSide);
   const [preview, setPreview] = useState(null);
   const strip = useRef();
   const count = book.spreadCount;
@@ -368,8 +372,10 @@ const ForeEdge = () => {
   };
 
   const shown = preview ?? spread;
-  const chapter = chapterOf(shown);
   const s = book.spreads[shown - 1];
+  // a jump lands on the right-hand page, so that is the one a drag previews
+  const page = singlePage ? s[preview ? "right" : pageSide] : s.left;
+  const chapter = chapterOf(page);
   const ribbonRight = `${((shown - 0.5) / count) * 100}%`;
 
   return (
@@ -383,7 +389,7 @@ const ForeEdge = () => {
         aria-valuemin={1}
         aria-valuemax={count}
         aria-valuenow={spread}
-        aria-valuetext={`Pages ${s.right + 1} and ${s.left + 1}, ${chapter.title}`}
+        aria-valuetext={`${singlePage ? `Page ${page + 1}` : `Pages ${s.right + 1} and ${s.left + 1}`}, ${chapter.title}`}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
@@ -400,7 +406,7 @@ const ForeEdge = () => {
       <p className="foredge__caption" aria-hidden="true">
         <span className="foredge__chapter">{chapter.title}</span>
         <span className="foredge__pages">
-          Pages {s.right + 1}–{s.left + 1} of {book.pageCount}
+          {singlePage ? `Page ${page + 1}` : `Pages ${s.right + 1}–${s.left + 1}`} of {book.pageCount}
         </span>
       </p>
     </div>
@@ -510,7 +516,7 @@ const Chrome = () => {
 const PhaseAnnouncer = () => {
   const phase = useStore((s) => s.phase);
   const text = {
-    SHELF_AMBIENT: "A library shelf. The glowing emerald volume is the portfolio. Press Enter to take it.",
+    SHELF_AMBIENT: "A library shelf. The glowing green volume is the portfolio. Press Enter to take it.",
     COVER_INSPECT: `${portfolio.name}, Developer Chronicles volume 1. Press Enter to open.`,
     READING: "Book open. Left arrow turns forward, right arrow turns back.",
     BOOK_CLOSE: "Back cover. Links to GitHub, LinkedIn, LeetCode and email are available."

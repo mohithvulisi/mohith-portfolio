@@ -80,7 +80,8 @@ export const createPageMaterial = (blank, { bulge = GUTTER_BULGE } = {}) => {
     map: blank,
     side: DoubleSide,
     normalMap: paperGrain,
-    normalScale: new Vector2(0.18, 0.18)
+    normalScale: new Vector2(0.18, 0.18),
+    toneMapped: false // the pages keep the exact colours they were printed in
   });
   material.userData.uniforms = uniforms;
   material.onBeforeCompile = (shader) => {
