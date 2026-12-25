@@ -16,7 +16,7 @@ export default {
         kanji: ['"Dela Gothic One"', '"Zen Kaku Gothic New"', "sans-serif"],
         editorial: ['"Instrument Serif"', "Georgia", "serif"],
         ui: ['"Zen Kaku Gothic New"', "system-ui", "sans-serif"],
-        mono: ['"IBM Plex Mono"', "ui-monospace", "monospace"]
+        label: ['"Shantell Sans"', '"Zen Kaku Gothic New"', "system-ui", "sans-serif"]
       }
     }
   },

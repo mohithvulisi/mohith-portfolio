@@ -303,7 +303,7 @@ export const renderCoverArt = (height = 1600) => {
     L,
     (c) => {
       c.fillRect(W * 0.082, 34 * u, W * 0.836, 2.2 * u);
-      c.font = font(17 * u, "mono", "600");
+      c.font = font(17 * u, "label", "600");
       c.textAlign = "left";
       c.fillText("Developer portfolio", W * 0.082, 58 * u);
       c.textAlign = "right";
@@ -368,7 +368,7 @@ export const renderCoverArt = (height = 1600) => {
   // Subtle foil colophon caption just beneath the reel window (above the obi)
   const midY = win.y + win.h + 36 * u;
   ctx.save();
-  ctx.font = font(16 * u, "mono", "500");
+  ctx.font = font(16 * u, "label", "500");
   ctx.fillStyle = "rgba(242, 237, 226, 0.85)";
   ctx.textAlign = "right";
   ctx.fillText("MLRIT · Hyderabad", win.x + win.w, midY);
@@ -439,13 +439,13 @@ export const renderCoverArt = (height = 1600) => {
   ctx.textAlign = "left";
   ctx.fillText(portfolio.name, W * 0.082, obiTop + 62 * u);
 
-  // Role lines in crisp Zen Kaku + Mono
+  // Role lines in Zen Kaku + hand-lettered labels
   ctx.font = font(19.5 * u, "ui", "700");
   ctx.fillStyle = "#2b241f";
   wrapText(ctx, portfolio.role, W * 0.6).forEach((line, i) => ctx.fillText(line, W * 0.082, obiTop + 94 * u + i * 26 * u));
 
   // Bottom obi colophon bar
-  ctx.font = font(15 * u, "mono", "600");
+  ctx.font = font(15 * u, "label", "600");
   ctx.fillStyle = INK;
   ctx.fillText("◀ Reads right to left · 右から左へ", W * 0.082, obiTop + obiHeight - 13 * u);
   ctx.textAlign = "right";
@@ -465,7 +465,7 @@ export const renderCoverArt = (height = 1600) => {
   ctx.arc(rx, ry, rr - 7 * u, 0, Math.PI * 2);
   ctx.stroke();
   ctx.fillStyle = OBI_ACCENT;
-  ctx.font = font(15 * u, "mono", "600");
+  ctx.font = font(15 * u, "label", "600");
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText("VOL.", rx, ry - 20 * u);
@@ -540,8 +540,8 @@ export const renderSpineArt = (height = 1600) => {
   ctx.save();
   ctx.translate(W / 2, (nameZoneTop + nameZoneBottom) / 2);
   ctx.rotate(Math.PI / 2);
-  const nameSize = fitSize(ctx, portfolio.name.toUpperCase(), nameZoneBottom - nameZoneTop, W * 0.3, "mono", "600");
-  ctx.font = font(nameSize, "mono", "600");
+  const nameSize = fitSize(ctx, portfolio.name.toUpperCase(), nameZoneBottom - nameZoneTop, W * 0.3, "label", "600");
+  ctx.font = font(nameSize, "label", "600");
   ctx.fillStyle = OBI_PAPER;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
@@ -564,7 +564,7 @@ export const renderSpineArt = (height = 1600) => {
   ctx.textBaseline = "middle";
   ctx.fillText("壱", W / 2, obiTop + 36 * u + sealS / 2 + 1 * u);
   ctx.fillStyle = INK;
-  ctx.font = font(W * 0.2, "mono", "600");
+  ctx.font = font(W * 0.2, "label", "600");
   ctx.fillText("VOL.1", W / 2, obiTop + obiHeight - 24 * u);
   ctx.restore();
 
@@ -627,11 +627,11 @@ export const renderBackCoverArt = (height = 1600) => {
   // Title line, author & technical colophon
   const titleY = plate.y + plate.h + 72 * u;
   const title = "Developer Chronicles · Vol. 1";
-  const titleSize = fitSize(ctx, title, W * 0.84, 24 * u, "mono", "600");
+  const titleSize = fitSize(ctx, title, W * 0.84, 24 * u, "label", "600");
   foil(
     L,
     (c) => {
-      c.font = font(titleSize, "mono", "600");
+      c.font = font(titleSize, "label", "600");
       c.textAlign = "center";
       c.fillText(title, W / 2, titleY);
     },
@@ -644,7 +644,7 @@ export const renderBackCoverArt = (height = 1600) => {
   ctx.fillStyle = OBI_PAPER;
   ctx.textAlign = "center";
   ctx.fillText(portfolio.name, W / 2, titleY + 54 * u);
-  ctx.font = font(17 * u, "mono", "500");
+  ctx.font = font(17 * u, "label", "500");
   ctx.fillStyle = "rgba(239, 230, 211, 0.92)";
   ctx.fillText("Data analytics · Agentic AI · WebGL", W / 2, titleY + 88 * u);
   ctx.restore();
@@ -679,7 +679,7 @@ export const renderBackCoverArt = (height = 1600) => {
     ctx.restore();
 
     ctx.save();
-    ctx.font = font(18.5 * u, "mono", "600");
+    ctx.font = font(18.5 * u, "label", "600");
     ctx.fillStyle = OBI_PAPER;
     ctx.textAlign = "center";
     ctx.fillText(seal.label, x + sealSize / 2, sealY + sealSize + 30 * u);
