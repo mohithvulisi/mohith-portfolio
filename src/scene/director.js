@@ -527,13 +527,13 @@ const prev = () => {
   if (singlePage) panCamera();
 };
 
-const jump = (target) => {
+const jump = (target, side = "right") => {
   const { phase, spread, singlePage, busy } = store();
   if (busy || phase !== PHASE.READING) return;
   const clamped = MathUtils.clamp(target, 1, book.spreadCount);
   if (clamped === spread) {
-    if (singlePage && store().pageSide !== "right") {
-      store().set({ pageSide: "right" });
+    if (singlePage && store().pageSide !== side) {
+      store().set({ pageSide: side });
       inkIn(0.15);
       panCamera();
     }
@@ -546,7 +546,7 @@ const jump = (target) => {
   const hi = Math.max(spread, clamped);
   for (let s = lo; s <= hi; s += 1) pages.push(2 * (s - 1), 2 * (s - 1) + 1);
   textures?.prepareSketches(pages);
-  goToSpread(clamped, "right");
+  goToSpread(clamped, side);
   const tl = gsap.timeline();
   const time = waterfall(tl, 0, spread, clamped, { total: 0.85, perLeaf: 0.5 });
   inkIn(Math.max(0.2, time - 0.4));
@@ -621,7 +621,7 @@ export const activateHit = (action) => {
   switch (action.type) {
     case "jump":
       sfx.tick();
-      jump(action.spread);
+      jump(Math.floor(action.page / 2) + 1, action.page % 2 ? "left" : "right");
       break;
     case "link":
       sfx.stamp();

@@ -18,9 +18,9 @@ export const lift = (dialog, panel, item) => {
 
   const to = panel.getBoundingClientRect();
   const folded = Math.max(0, to.height - (to.width * from.height) / from.width); // what the card does not cover yet
-  const lit = "sepia(0.16) hue-rotate(-14deg) brightness(0.84) contrast(0.78) drop-shadow(0px 0px 0px rgba(0,0,0,0))"; // matched to the page on screen
-  const raised = "sepia(0) hue-rotate(0deg) brightness(0.96) contrast(1) drop-shadow(14px 30px 18px rgba(0,0,0,0.5))";
-  const landed = "sepia(0) hue-rotate(0deg) brightness(1) contrast(1) drop-shadow(10px 10px 0px rgba(0,0,0,0.52))";
+  const lit = "brightness(0.94) sepia(0.36) contrast(0.92) brightness(1) drop-shadow(0px 0px 0px rgba(0,0,0,0))"; // matched to the page on screen
+  const raised = "brightness(0.96) sepia(0) contrast(1) brightness(1) drop-shadow(14px 30px 18px rgba(0,0,0,0.5))";
+  const landed = "brightness(1) sepia(0) contrast(1) brightness(1) drop-shadow(10px 10px 0px rgba(0,0,0,0.52))";
 
   const tl = gsap.timeline({ paused: true, onComplete: () => gsap.set([dialog, panel, article, art, ...article.children], { clearProps: "all" }) });
   tl.fromTo(motion, { lift: 0 }, { lift: 1, duration: 0.06 }, 0)

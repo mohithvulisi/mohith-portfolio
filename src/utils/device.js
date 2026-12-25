@@ -16,6 +16,9 @@ export const prefersReducedMotion = () => window.matchMedia?.("(prefers-reduced-
 
 export const isMobile = () => isCoarsePointer() || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 
+// Phones, either way up: they get the edition of the book with larger type.
+export const isSmallScreen = () => Math.min(window.innerWidth, window.innerHeight) < 560;
+
 // Resting resolution. The page textures carry the fine detail, so the canvas
 // itself does not need the full retina density to look crisp.
 export const maxDpr = () => Math.min(window.devicePixelRatio || 1, 2);
@@ -23,7 +26,7 @@ export const maxDpr = () => Math.min(window.devicePixelRatio || 1, 2);
 // Side of the loading circle's canvas in CSS pixels; the ink opening starts from it.
 export const ensoSize = (width, height) => Math.min(380, Math.min(width, height) * 0.62);
 
-// "high" | "medium" | "low": decides page texture size, dust and baked shadows.
+// "high" | "medium" | "low": decides page texture size and dust.
 // Chosen once at load; frame-rate dips only lower the canvas resolution.
 export const initialQuality = () => {
   if (isMobile()) return "medium";
@@ -45,9 +48,9 @@ export const QUALITY_ORDER = ["low", "medium", "high"];
 
 export const qualitySettings = (tier) =>
   ({
-    high: { pageTexture: 2048, dust: 700, shadows: true },
-    medium: { pageTexture: 1536, dust: 450, shadows: true },
-    low: { pageTexture: 1536, dust: 200, shadows: false }
+    high: { pageTexture: 2048, dust: 700 },
+    medium: { pageTexture: 1536, dust: 450 },
+    low: { pageTexture: 1536, dust: 200 }
   })[tier];
 
 export const storage = {

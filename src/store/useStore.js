@@ -2,9 +2,9 @@ import { create } from "zustand";
 import { Quaternion, Vector3 } from "three";
 import { portfolio } from "../content/portfolio";
 import { buildBook } from "../content/layout";
-import { initialQuality, prefersReducedMotion, storage } from "../utils/device";
+import { initialQuality, isSmallScreen, prefersReducedMotion, storage } from "../utils/device";
 
-export const book = buildBook(portfolio);
+export const book = buildBook(portfolio, isSmallScreen());
 
 // ── finite state machine ────────────────────────────────────────────────────
 // Every phase lists the events it accepts. Anything else is ignored, so a

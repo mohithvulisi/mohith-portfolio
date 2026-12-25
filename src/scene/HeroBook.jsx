@@ -12,7 +12,6 @@ import {
   LinearFilter,
   LinearMipmapLinearFilter,
   Matrix4,
-  MeshBasicMaterial,
   MeshLambertMaterial,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
@@ -27,6 +26,7 @@ import {
   Vector4,
   VideoTexture
 } from "three";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { book, hitElements, motion, PHASE, useStore } from "../store/useStore";
 import { leafBackPage, leafFrontPage } from "../content/layout";
 import { portfolio } from "../content/portfolio";
@@ -130,7 +130,7 @@ const HALO_FRAGMENT = /* glsl */ `
     float dist = length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
     float outside = smoothstep(-0.012, 0.022, dist);
     float r = max(dist, 0.0);
-    float glow = exp(-r * 6.0) * 0.48 + exp(-r * 22.0) * 0.62;
+    float glow = exp(-r * 5.0) * 0.3 + exp(-r * 26.0) * 0.4;
     gl_FragColor = vec4(uColor, glow * outside * uIntensity);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -193,8 +193,7 @@ const REEL_FRAGMENT = /* glsl */ `
     vec3 col = mix(shadow, paper, l);
     vec2 e = min(vUv, 1.0 - vUv);
     col *= 0.86 + 0.14 * smoothstep(0.0, 0.06, min(e.x / uAspect * 2.0, e.y));
-    gl_FragColor = vec4(col * uBrightness, 1.0);
-    #include <tonemapping_fragment>
+    gl_FragColor = vec4(col * col * uBrightness, 1.0);
     #include <colorspace_fragment>
   }
 `;
@@ -226,6 +225,35 @@ const createRoundedSpinePlane = () => {
   return g;
 };
 
+// A cover board's printed face: flat, then rolling over the board's rounded edge.
+const EDGE = 0.009;
+const createBoardFace = () => {
+  const roll = 5;
+  const g = new PlaneGeometry(BOOK.coverW, BOOK.coverH, roll * 2 + 1, roll * 2 + 1);
+  const { position, normal, uv } = g.attributes;
+  // step k of a side: how far in from the edge, how far down, and which way it leans
+  const side = (k) => {
+    const a = (Math.min(k, roll * 2 + 1 - k) / roll) * (Math.PI / 2);
+    return a >= Math.PI / 2 ? [EDGE, 0, 0] : [EDGE * (1 - Math.cos(a)) ** 0.98, EDGE * (1 - Math.sin(a)), Math.cos(a)];
+  };
+  const n = new Vector3();
+  for (let i = 0; i < position.count; i += 1) {
+    const col = i % (roll * 2 + 2);
+    const row = Math.floor(i / (roll * 2 + 2));
+    const [inX, downX, leanX] = side(col);
+    const [inY, downY, leanY] = side(row);
+    const sx = col > roll ? 1 : -1;
+    const sy = row > roll ? -1 : 1;
+    const x = sx * (BOOK.coverW / 2 - inX);
+    const y = sy * (BOOK.coverH / 2 - inY);
+    position.setXYZ(i, x, y, -Math.max(downX, downY));
+    n.set(sx * leanX, sy * leanY, 1 - Math.max(leanX, leanY) * 0.9).normalize();
+    normal.setXYZ(i, n.x, n.y, n.z);
+    uv.setXY(i, x / BOOK.coverW + 0.5, y / BOOK.coverH + 0.5);
+  }
+  return g;
+};
+
 // Not while the camera flies: decoding and uploading frames costs the flight its smoothness.
 const VIDEO_PHASES = new Set([PHASE.COVER_INSPECT, PHASE.BOOK_OPEN]);
 
@@ -243,17 +271,14 @@ export function HeroBook() {
   const rightBlock = useRef();
   const spine = useRef();
   const ribbon = useRef();
-  const glowLight = useRef();
   const halo = useRef();
 
   useEffect(() => {
     sceneParts.hero = root.current;
     sceneParts.halo = halo.current;
-    sceneParts.glowLight = glowLight.current;
     return () => {
       sceneParts.hero = null;
       sceneParts.halo = null;
-      sceneParts.glowLight = null;
     };
   }, []);
 
@@ -290,7 +315,6 @@ export function HeroBook() {
     const headbandMat = new MeshStandardMaterial({ color: "#c9a24a", roughness: 0.5, metalness: 0.35 });
     const ribbonMat = new MeshStandardMaterial({ color: "#0e5a43", roughness: 0.45, metalness: 0.12, side: DoubleSide });
     const ribbonTipMat = new MeshStandardMaterial({ color: "#d4ae58", roughness: 0.25, metalness: 0.85, side: DoubleSide });
-    const hidden = new MeshBasicMaterial({ visible: false });
     const glint = { value: -1 };
     const coverOuter = physicalFrom(art.cover, glint);
     const spineMat = physicalFrom(art.spine, glint);
@@ -298,7 +322,7 @@ export function HeroBook() {
     const backOuter = physicalFrom(art.back, glint);
     const haloUniforms = {
       uIntensity: { value: 0 },
-      uColor: { value: new Color(0.16, 0.96, 0.56) },
+      uColor: { value: new Color(1.0, 0.74, 0.36) },
       uHalf: { value: new Vector2(0.75, 1.55) },
       uCore: { value: new Vector2(BOOK.totalT / 2 - 0.02, BOOK.coverH / 2 - 0.02) }
     };
@@ -308,6 +332,7 @@ export function HeroBook() {
       fragmentShader: HALO_FRAGMENT,
       transparent: true,
       depthWrite: false,
+      depthTest: false, // the glow lies over the neighbouring spines; tested, it would slice into them
       blending: AdditiveBlending
     });
     const winAspect = (COVER_WINDOW.w * BOOK.coverW) / (COVER_WINDOW.h * BOOK.coverH);
@@ -344,9 +369,8 @@ export function HeroBook() {
       headbandMat,
       ribbonMat,
       ribbonTipMat,
-      coverBox: [cloth, cloth, cloth, cloth, hidden, hidden],
-      coverGeometry: new BoxGeometry(BOOK.coverW, BOOK.coverH, BOOK.coverT),
-      facePlane: new PlaneGeometry(BOOK.coverW, BOOK.coverH),
+      coverGeometry: new RoundedBoxGeometry(BOOK.coverW, BOOK.coverH, BOOK.coverT, 4, EDGE),
+      facePlane: createBoardFace(),
       spinePlane: createRoundedSpinePlane(),
       spineGeometry: createRoundedSpineGeometry(),
       headbandGeo: new CylinderGeometry(0.012, 0.012, BOOK.blockT, 12),
@@ -376,7 +400,6 @@ export function HeroBook() {
       parts.backInner.map = manager.get(book.pageCount - 1);
     };
     const off = manager.onChange(apply);
-    manager.warmPhotos();
     const { spread } = useStore.getState();
     manager.pagesAround(spread).forEach((page) => manager.renderNow(page)); // behind the loader
     manager.setWindow(spread);
@@ -842,10 +865,6 @@ export function HeroBook() {
     parts.backOuter.emissiveIntensity = shelfGlow * 0.04;
     parts.cloth.emissiveIntensity = shelfGlow * 0.025;
 
-    if (glowLight.current) {
-      glowLight.current.intensity = intensity * 0.45 * onShelf * motion.glow;
-      glowLight.current.position.set(frame.position.x, frame.position.y + 0.2, frame.position.z + BOOK.coverW / 2 + 0.55);
-    }
     if (halo.current) {
       const hover = 1 + motion.hoverSlide * 0.35;
       parts.haloUniforms.uIntensity.value = (0.38 + 0.45 * ((intensity - 1.35) / 1.8)) * onShelf * motion.glow * hover;
@@ -924,13 +943,12 @@ export function HeroBook() {
 
   return (
     <>
-      <pointLight ref={glowLight} color="#39e098" distance={3.0} decay={2} intensity={0} />
       <mesh ref={halo} geometry={parts.haloPlane} material={parts.halo} renderOrder={10} frustumCulled={false} />
       <group ref={root} onPointerEnter={onOver} onPointerLeave={onOut} onClick={onClick}>
         <group ref={body}>
           {/* front cover */}
           <group ref={frontCover}>
-            <mesh geometry={parts.coverGeometry} material={parts.coverBox} position={[-BOOK.coverW / 2, 0, 0]} />
+            <mesh geometry={parts.coverGeometry} material={parts.cloth} position={[-BOOK.coverW / 2, 0, 0]} />
             <mesh geometry={parts.facePlane} material={parts.coverOuter} position={[-BOOK.coverW / 2, 0, half]} />
             <mesh
               geometry={parts.reelPlane}
@@ -951,7 +969,7 @@ export function HeroBook() {
 
           {/* back cover */}
           <group ref={backCover}>
-            <mesh geometry={parts.coverGeometry} material={parts.coverBox} position={[-BOOK.coverW / 2, 0, 0]} />
+            <mesh geometry={parts.coverGeometry} material={parts.cloth} position={[-BOOK.coverW / 2, 0, 0]} />
             <Leaf geometry={parts.leafGeometry} material={parts.backInner} position={[0, 0, half]} />
             <mesh geometry={parts.facePlane} material={parts.backOuter} position={[-BOOK.coverW / 2, 0, -half]} rotation={[0, Math.PI, 0]} />
           </group>

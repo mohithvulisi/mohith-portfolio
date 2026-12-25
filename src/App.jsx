@@ -77,7 +77,6 @@ export default function App() {
     <>
       <div className="stage" aria-hidden={plain}>
         <Canvas
-          shadows
           dpr={maxDpr()}
           frameloop={plain ? "never" : "always"}
           camera={{ fov: 38, near: 0.05, far: 80, position: [4.2, 1.8, 7.5] }}
@@ -85,7 +84,6 @@ export default function App() {
           onCreated={({ gl }) => {
             gl.toneMapping = AgXToneMapping;
             gl.toneMappingExposure = 1.05;
-            gl.shadowMap.autoUpdate = false; // shadows are baked into the room captures
           }}
           aria-label="A 3D library shelf holding the portfolio volume"
         >
