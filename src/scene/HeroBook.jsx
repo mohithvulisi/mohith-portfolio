@@ -294,6 +294,7 @@ export function HeroBook() {
     const glint = { value: -1 };
     const coverOuter = physicalFrom(art.cover, glint);
     const spineMat = physicalFrom(art.spine, glint);
+    spineMat.emissive.set("#ffc65c"); // gold, so the title reads against the green cloth and halo
     const backOuter = physicalFrom(art.back, glint);
     const haloUniforms = {
       uIntensity: { value: 0 },
@@ -836,7 +837,7 @@ export function HeroBook() {
     const intensity = st.reducedMotion ? 2.1 : 1.35 + (1.8 * (1 + Math.sin(frame.pulsePhase))) / 2;
     const onShelf = Math.pow(1 - s, 3) * (b.fromShelf ? 1 : 0);
     const shelfGlow = intensity * motion.glow * onShelf;
-    parts.spineMat.emissiveIntensity = shelfGlow * 0.45;
+    parts.spineMat.emissiveIntensity = shelfGlow * 0.24;
     parts.coverOuter.emissiveIntensity = shelfGlow * 0.08;
     parts.backOuter.emissiveIntensity = shelfGlow * 0.04;
     parts.cloth.emissiveIntensity = shelfGlow * 0.025;
