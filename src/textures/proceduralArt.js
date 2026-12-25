@@ -509,63 +509,41 @@ export const renderSpineArt = (height = 1600) => {
   ctx.fillStyle = shade;
   ctx.fillRect(0, 0, W, H);
 
-  // Top & middle foil elements (kept clearly above the Obi at OBI_Y)
+  // One line down the spine, sized to fill the space from `top` to `bottom`.
+  const along = (c, text, top, bottom, maxSize) => {
+    c.save();
+    c.translate(W / 2, (top + bottom) / 2);
+    c.rotate(Math.PI / 2);
+    c.font = font(fitSize(c, text, bottom - top, maxSize, "ui", "700"), "ui", "700");
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillText(text, 0, 0);
+    c.restore();
+  };
+
+  const obiTop = H * OBI_Y;
+  const obiHeight = H * OBI_H;
   foil(
     L,
     (c) => {
       c.fillRect(W * 0.08, 24 * u, W * 0.84, 3 * u);
-      c.fillRect(W * 0.08, 32 * u, W * 0.84, 1.8 * u);
-      c.beginPath();
-      c.arc(W / 2, 78 * u, W * 0.34, 0, Math.PI * 2);
-      c.lineWidth = 2.6 * u;
-      c.stroke();
-      c.font = font(W * 0.34, "display", "800");
+      c.font = font(W * 0.36, "display", "800");
       c.textAlign = "center";
       c.textBaseline = "middle";
-      c.fillText("01", W / 2, 80 * u);
-
-      // Vertical Japanese title with safe spacing (stops cleanly above author name)
-      const jpChars = [..."開発者クロニクル"];
-      const jpSize = W * 0.4;
-      c.font = font(jpSize, "kanji");
-      jpChars.forEach((ch, i) => c.fillText(ch, W / 2, 148 * u + i * jpSize * 1.06));
-      c.fillRect(W * 0.22, 148 * u + jpChars.length * jpSize * 1.06 + 6 * u, W * 0.56, 2.2 * u);
+      c.fillText("01", W / 2, 66 * u);
+      c.fillRect(W * 0.3, 100 * u, W * 0.4, 2.2 * u);
+      along(c, "DEVELOPER CHRONICLES", 124 * u, obiTop - 24 * u, W * 0.5);
     },
-    { x: 0, y: 0, w: W, h: H * 0.52 }
+    { x: 0, y: 0, w: W, h: obiTop }
   );
 
-  // Rotated Latin author name centered strictly between Japanese title and Obi top
-  const nameZoneTop = H * 0.47;
-  const nameZoneBottom = H * OBI_Y - 18 * u;
-  ctx.save();
-  ctx.translate(W / 2, (nameZoneTop + nameZoneBottom) / 2);
-  ctx.rotate(Math.PI / 2);
-  const nameSize = fitSize(ctx, portfolio.name.toUpperCase(), nameZoneBottom - nameZoneTop, W * 0.3, "label", "600");
-  ctx.font = font(nameSize, "label", "600");
-  ctx.fillStyle = OBI_PAPER;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(portfolio.name.toUpperCase(), 0, 0);
-  ctx.restore();
-
-  // Matching Obi wrap around the spine
-  const obiTop = H * OBI_Y;
-  const obiHeight = H * OBI_H;
+  // The cover's paper band wraps round, with the author's name on it
   drawObiPaper(L, 0, obiTop, W, obiHeight, u, rand);
   ctx.save();
   ctx.fillStyle = OBI_ACCENT;
   ctx.fillRect(0, obiTop, W, 6 * u);
-  ctx.fillStyle = OBI_ACCENT;
-  const sealS = W * 0.52;
-  ctx.fillRect((W - sealS) / 2, obiTop + 36 * u, sealS, sealS);
-  ctx.fillStyle = OBI_PAPER;
-  ctx.font = font(sealS * 0.55, "kanji");
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText("壱", W / 2, obiTop + 36 * u + sealS / 2 + 1 * u);
   ctx.fillStyle = INK;
-  ctx.font = font(W * 0.2, "label", "600");
-  ctx.fillText("VOL.1", W / 2, obiTop + obiHeight - 24 * u);
+  along(ctx, portfolio.name, obiTop + 24 * u, obiTop + obiHeight - 18 * u, W * 0.3);
   ctx.restore();
 
   // Bottom foil rule below obi
