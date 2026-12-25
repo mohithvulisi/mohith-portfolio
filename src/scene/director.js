@@ -116,8 +116,11 @@ const scratchPose = { p: new Vector3(), t: new Vector3() };
 
 // ── primitive tweens ────────────────────────────────────────────────────────
 
+let pathEnds = []; // poses the camera path starts and ends at; no start pose = wherever it was
+
 // Re-roots the camera path at wherever the camera is now, then heads to `pose`.
 const prepareCamera = (pose, arc) => {
+  pathEnds = [null, pose];
   const c = motion.camera;
   c.from.p.copy(c.current.p);
   c.from.t.copy(c.current.t);
@@ -142,6 +145,7 @@ const prepareBook = (pose) => {
 
 // Lays both paths on the shelf ↔ inspect dolly curve without moving anything.
 const prepareDolly = () => {
+  pathEnds = ["shelf", "inspect"];
   const c = motion.camera;
   CAMERA_POSES.shelf(scratchPose);
   c.from.p.copy(scratchPose.p);
@@ -176,6 +180,29 @@ const bendFor = (leaf) => () => {
   leaf.bend = reduced() ? 0 : BEND * Math.sin(2 * Math.PI * leaf.progress);
 };
 
+// The first time a page is read it inks itself in; `delay` lets it come into view.
+const seen = new Set();
+const spreadReady = () => textures?.isReady(store().spread) ?? false;
+let nextInk = null;
+const startInk = () => {
+  if (!spreadReady()) return void (nextInk = gsap.delayedCall(0.05, startInk));
+  const { spread, singlePage, pageSide } = store();
+  const { right, left } = book.spreads[spread - 1];
+  const pages = singlePage ? [pageSide === "right" ? right : left] : [right, left];
+  pages
+    .filter((page) => !seen.has(page))
+    .forEach((page, i) => {
+      seen.add(page);
+      gsap.to(motion.inked, { [page]: 1, duration: 1.7, delay: i * 0.15, ease: "none" });
+    });
+};
+const inkIn = (delay = 0) => {
+  nextInk?.kill(); // flicked past before it was read
+  nextInk = gsap.delayedCall(delay, startInk);
+};
+// Background rendering waits for the ink too, unless the open pages are what it still has to draw.
+export const isInking = () => gsap.isTweening(motion.inked) && spreadReady();
+
 // Waterfall of leaves with log-staggered starts: t(k) = T ln(k+1) / ln(N+1).
 const waterfall = (tl, at, fromSpread, toSpread, { total = 0.85, perLeaf = 0.5 } = {}) => {
   const forward = toSpread > fromSpread;
@@ -190,7 +217,14 @@ const waterfall = (tl, at, fromSpread, toSpread, { total = 0.85, perLeaf = 0.5 }
     tl.to(leaf, { progress: forward ? 1 : 0, duration: dur(perLeaf), ease: ease("power2.inOut"), overwrite: true, onUpdate: bendFor(leaf) }, at + offset);
     tl.call(() => sfx.pageTurn(0.85, 0, forward ? 1 : -1), null, at + offset);
   });
-  return (reduced() ? 0 : total * Math.log(n) / Math.log(n + 1)) + dur(perLeaf);
+  const time = (reduced() ? 0 : total * Math.log(n) / Math.log(n + 1)) + dur(perLeaf);
+  // unread pages riffling past are shown finished, then wait bare for their own turn
+  const landing = book.spreads[toSpread - 1];
+  const passing = book.pages.map((_, page) => page).filter((page) => !seen.has(page) && page !== landing.right && page !== landing.left);
+  const show = (value) => () => passing.forEach((page) => (motion.inked[page] = value));
+  tl.call(show(1), null, at);
+  tl.call(show(0), null, at + time);
+  return time;
 };
 
 let veil = null;
@@ -231,10 +265,10 @@ const hoverOff = () => {
   gsap.to(motion, { hoverSlide: 0, duration: dur(0.5), ease: "power2.inOut", overwrite: "auto" });
 };
 
-// Arriving in front of the shelf: swap the live room for the near capture (same
-// pixels), then pull focus onto the book and sweep a light across the foil.
+// Arriving in front of the shelf: hand over to the near capture (same pixels),
+// then pull focus onto the book and sweep a light across the foil.
 const arriveNear = () => {
-  Object.assign(motion.room, { context: "near", live: 0, blur: 0 });
+  Object.assign(motion.room, { context: "near", flight: 0, blur: 0 });
   gsap.to(motion.room, { blur: 1, dim: 0.9, duration: reduced() ? 0.2 : 0.9, ease: "power2.inOut" });
   if (!reduced()) gsap.fromTo(motion, { glint: -0.35 }, { glint: 1.35, duration: 1.6, ease: "power2.inOut", delay: 0.2 });
   if (motion.seal === 0 && portfolio.award?.seal) gsap.to(motion, { seal: 1, duration: 0.26, ease: "power3.in", delay: 0.7, onComplete: () => sfx.stamp() });
@@ -248,7 +282,7 @@ const select = () => {
   sfx.slide();
   sfx.whoosh();
   const tl = gsap.timeline();
-  tl.set(motion.room, { live: 1 }, 0);
+  tl.set(motion.room, { flight: 1 }, 0);
   tl.to(motion, { hoverSlide: 1, duration: 0.25, ease: "power2.out", overwrite: "auto" }, 0);
   tl.fromTo(motion.camera, { s: 0 }, { s: 1, duration: dur(2.1), ease: reduced() ? "none" : DOLLY_EASE, immediateRender: false }, 0.12);
   tl.fromTo(motion.book, { s: 0 }, { s: 1, duration: dur(2.1), ease: reduced() ? "none" : DOLLY_EASE, immediateRender: false }, 0.12);
@@ -259,30 +293,33 @@ const select = () => {
   });
 };
 
-// Focus racks back to the room, then the room goes live for the flight home.
+// Focus racks back to the room, then the flight home begins.
 const dollyOut = (tl, at) => {
   tl.to(motion.room, { blur: 0, dim: 1, duration: 0.3, ease: "power1.out" }, at);
-  tl.set(motion.room, { live: 1 }, at + 0.3);
+  tl.set(motion.room, { flight: 1 }, at + 0.3);
   tl.call(prepareDolly, null, at);
   tl.fromTo(motion.camera, { s: 1 }, { s: 0, duration: dur(2.1), ease: reduced() ? "none" : reversed(DOLLY_EASE), immediateRender: false }, at);
   tl.fromTo(motion.book, { s: 1 }, { s: 0, duration: dur(2.1), ease: reduced() ? "none" : reversed(DOLLY_EASE), immediateRender: false }, at);
   tl.to(motion, { glow: 1, lamp: 0, duration: dur(1.6), ease: "power2.inOut" }, at + 0.3);
   tl.call(() => sfx.whoosh(true), null, at);
-  tl.call(() => Object.assign(motion.room, { context: "shelf", live: 0, blur: 0, dim: 1 }), null, at + dur(2.1));
+  tl.call(() => Object.assign(motion.room, { context: "shelf", flight: 0, blur: 0, dim: 1 }), null, at + dur(2.1));
   tl.to(motion, { hoverSlide: 0, duration: dur(0.45), ease: "power2.inOut" }, at + dur(2.1));
   tl.call(() => sfx.slide(), null, at + dur(2.1));
   return dur(2.1) + dur(0.45);
 };
 
-// The opening shot: a slow push-in while the spine's glow ignites.
+// The opening shot: once the loading circle has closed, ink bleeds out of it into
+// the library, with a slow push-in while the spine's glow ignites.
 const intro = () => {
   if (reduced()) {
+    motion.ink = 1;
     motion.intro = 0;
     motion.glow = 1;
     return;
   }
-  gsap.to(motion, { intro: 0, duration: 3, ease: "power2.out" });
-  gsap.to(motion, { glow: 1, duration: 1.8, ease: "power2.inOut", delay: 0.6 });
+  gsap.to(motion, { ink: 1, duration: 2.6, ease: "power1.inOut", delay: 0.4 });
+  gsap.to(motion, { intro: 0, duration: 3.6, ease: "power2.out", delay: 0.4 });
+  gsap.to(motion, { glow: 1, duration: 1.8, ease: "power2.inOut", delay: 1.5 });
 };
 
 // ── opening & closing ───────────────────────────────────────────────────────
@@ -296,6 +333,7 @@ const open = () => {
   motion.seal = 1; // opened before the stamp landed
   sfx.coverOpen();
   store().set({ spread: 1, pageSide: "right" });
+  inkIn(dur(0.75));
   const tl = gsap.timeline();
   tl.to(motion, { frontCover: 1, duration: dur(1.35), ease: ease("power2.inOut") }, 0);
   tl.to(motion.room, { dim: 0.68, duration: dur(1.6), ease: "power2.inOut" }, 0);
@@ -442,7 +480,11 @@ export const settlePeel = () => {
   if (Math.abs(leaf.progress - rest) < 0.08) gsap.to(leaf, { progress: rest, bend: 0, duration: 0.35, ease: "power2.inOut", overwrite: true });
 };
 
+// A leaf counts as turning from the moment its tween exists, before it has moved.
+export const isTurning = () => motion.leaves.some((leaf) => gsap.isTweening(leaf) || (leaf.progress > 0.06 && leaf.progress < 0.94));
+
 const goToSpread = (spread, side) => {
+  textures?.prepareSketches([2 * (spread - 1), 2 * (spread - 1) + 1]); // only if flipping has outrun the full pages
   store().set({ spread, pageSide: side });
   textures?.setWindow(spread);
 };
@@ -455,12 +497,14 @@ const next = () => {
   settlePeel();
   if (singlePage && pageSide === "right") {
     store().set({ pageSide: "left" });
+    inkIn(0.15);
     sfx.tick();
     return panCamera();
   }
   if (spread >= book.spreadCount) return closeBack();
   flipLeaf(spread - 1, 1);
   goToSpread(spread + 1, "right");
+  inkIn(0.2);
   if (singlePage) panCamera();
 };
 
@@ -472,12 +516,14 @@ const prev = () => {
   settlePeel();
   if (singlePage && pageSide === "left") {
     store().set({ pageSide: "right" });
+    inkIn(0.15);
     sfx.tick();
     return panCamera();
   }
   if (spread <= 1) return;
   flipLeaf(spread - 2, 0);
   goToSpread(spread - 1, singlePage ? "left" : "right");
+  inkIn(0.2);
   if (singlePage) panCamera();
 };
 
@@ -488,6 +534,7 @@ const jump = (target) => {
   if (clamped === spread) {
     if (singlePage && store().pageSide !== "right") {
       store().set({ pageSide: "right" });
+      inkIn(0.15);
       panCamera();
     }
     return;
@@ -502,6 +549,7 @@ const jump = (target) => {
   goToSpread(clamped, "right");
   const tl = gsap.timeline();
   const time = waterfall(tl, 0, spread, clamped, { total: 0.85, perLeaf: 0.5 });
+  inkIn(Math.max(0.2, time - 0.4));
   if (!reduced()) {
     tl.to(motion.camera, { zoomOut: 1, duration: time * 0.45, ease: "power2.out" }, 0);
     tl.to(motion.camera, { zoomOut: 0, duration: time * 0.55, ease: "power2.inOut" }, time * 0.45);
@@ -550,10 +598,23 @@ export const endDrag = (drag, velocity) => {
   sfx.pageTurn(MathUtils.clamp(Math.abs(velocity) / 2, 0.2, 1), 0, drag.direction);
   if (forward) goToSpread(spread + 1, "right");
   else goToSpread(spread - 1, singlePage ? "left" : "right");
+  inkIn();
   if (singlePage) panCamera();
 };
 
 // ── hit regions ─────────────────────────────────────────────────────────────
+
+// Where an item is printed on the open pages, and the page image it is printed in.
+export const cardOf = (item) => {
+  const { phase, spread } = store();
+  if (phase !== PHASE.READING) return null;
+  const { right, left } = book.spreads[spread - 1];
+  for (const page of [right, left]) {
+    const index = book.pages[page].blocks.findIndex((block) => block.action?.item === item);
+    if (index >= 0) return { key: `${page}:${index}`, page, rect: book.pages[page].blocks[index].rect, image: textures.get(page).image };
+  }
+  return null;
+};
 
 export const activateHit = (action) => {
   if (!action) return;
@@ -611,8 +672,15 @@ const primary = () => {
 // Keeps the camera framed after a resize or orientation change.
 const refresh = () => {
   const { phase, busy } = store();
-  if (busy) return;
   const c = motion.camera;
+  if (phase === PHASE.BOOK_OPEN || phase === PHASE.READING || phase === PHASE.DIRECT_JUMP) inkIn(); // a wider view can bring in the other page
+  if (busy) {
+    // mid-move: re-fit the path to the new size and keep its progress
+    const [from, to] = pathEnds;
+    if (from) CAMERA_POSES[from](c.from);
+    CAMERA_POSES[to](c.to);
+    return;
+  }
   if (phase === PHASE.SHELF_AMBIENT || phase === PHASE.BOOK_HOVER) {
     prepareDolly();
     c.s = 0;

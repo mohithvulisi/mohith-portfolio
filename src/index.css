@@ -16,7 +16,7 @@
   --shu: #b93824;
   --glass: rgba(14, 11, 9, 0.78);
   --line: rgba(242, 237, 226, 0.16);
-  --font-display: "Syne", "Zen Kaku Gothic New", sans-serif;
+  --font-display: "Unbounded", "Syne", "Zen Kaku Gothic New", sans-serif;
   --font-kanji: "Dela Gothic One", "Zen Kaku Gothic New", sans-serif;
   --font-editorial: "Instrument Serif", Georgia, serif;
   --font-ui: "Zen Kaku Gothic New", system-ui, sans-serif;
@@ -409,6 +409,7 @@ body {
   display: grid;
   place-items: center;
   padding: 20px;
+  overflow: hidden; /* panels scroll inside themselves */
   background: rgba(6, 4, 3, 0.72);
   cursor: auto;
   backdrop-filter: blur(4px);
@@ -433,19 +434,26 @@ body {
   background-size: 16px 16px;
 }
 
-.detail {
-  animation: dossier-in 240ms var(--ease) both;
+.lift {
+  position: relative;
+  width: min(38rem, 100%);
+  filter: drop-shadow(10px 10px 0 rgba(0, 0, 0, 0.52));
 }
 
-@keyframes dossier-in {
-  from {
-    opacity: 0;
-    transform: translateY(12px) scale(0.985);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
+.lift .modal__panel {
+  width: 100%;
+  box-shadow: none; /* .lift casts it, so it follows the panel as it unfolds */
+  scrollbar-color: var(--sumi) transparent;
+  scrollbar-width: thin;
+}
+
+.lift__card {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  opacity: 0;
+  pointer-events: none;
 }
 
 .detail__topbar {
@@ -539,6 +547,7 @@ body {
 
 .detail__images img {
   width: 100%;
+  aspect-ratio: auto 16 / 10; /* holds the space until the file arrives */
   border: 2px solid var(--sumi);
 }
 
@@ -694,80 +703,91 @@ body {
   outline-offset: 2px;
 }
 
-/* ── press loader ─────────────────────────────────────────────────────────── */
+/* ── ink opening ──────────────────────────────────────────────────────────── */
 
 .loader {
   position: fixed;
   inset: 0;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 16px;
-  background: #0a0807;
-  color: var(--washi);
-  transition: opacity 750ms var(--ease);
+  background: var(--washi);
+  color: var(--sumi);
   z-index: 40;
 }
 
-.loader--done {
-  opacity: 0;
-}
-
-.loader__marks {
-  position: fixed;
-  inset: 22px;
-  pointer-events: none;
-}
-
-.loader__marks span {
-  position: absolute;
-  width: 16px;
-  height: 16px;
-  border-color: rgba(212, 174, 88, 0.35);
-  border-style: solid;
-}
-
-.loader__marks span:nth-child(1) { top: 0; left: 0; border-width: 1px 0 0 1px; }
-.loader__marks span:nth-child(2) { top: 0; right: 0; border-width: 1px 1px 0 0; }
-.loader__marks span:nth-child(3) { bottom: 0; left: 0; border-width: 0 0 1px 1px; }
-.loader__marks span:nth-child(4) { bottom: 0; right: 0; border-width: 0 1px 1px 0; }
-
-.loader__eyebrow {
-  margin: 0;
-  font: 600 12px var(--font-mono);
-  color: var(--foil);
+/* the canvas below takes over the same paper and lets the ink run (scene/ink.js) */
+.loader--open {
+  background: none;
 }
 
 .loader__enso {
-  width: 96px;
-  height: 96px;
-  animation: enso-turn 2.6s cubic-bezier(0.55, 0.15, 0.35, 0.9) infinite;
-  will-change: transform;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--enso);
+  height: var(--enso);
+  transform: translate(-50%, -50%);
 }
 
-@keyframes enso-turn {
-  to { transform: rotate(360deg); }
+.loader__enso canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.loader--open .loader__enso {
+  opacity: 0;
+  transition: opacity 300ms linear 850ms; /* by now it stands on ink */
+}
+
+.loader__text {
+  position: absolute;
+  top: calc(50% + var(--enso) * 0.5);
+  left: 0;
+  right: 0;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+
+.loader--open .loader__text {
+  opacity: 0;
+  transition: opacity 250ms linear;
+}
+
+.loader__title {
+  margin: 0;
+  font: 700 18px var(--font-display);
 }
 
 .loader__label {
   margin: 0;
   font: 500 12px var(--font-mono);
-  color: var(--washi-dim);
+  color: var(--ink-3);
 }
 
-.loader__bar {
-  width: 160px;
-  height: 2px;
-  background: rgba(242, 237, 226, 0.12);
-  overflow: hidden;
+.loader .text-link {
+  color: var(--ink-3);
+  text-decoration-color: rgba(20, 17, 15, 0.35);
 }
 
-.loader__bar span {
-  display: block;
-  height: 100%;
-  background: var(--foil);
-  transform-origin: left;
-  transition: transform 420ms var(--ease);
+.loader .text-link:hover {
+  color: var(--sumi);
+  text-decoration-color: currentColor;
+}
+
+/* the room's own dressing waits for the ink to reach it */
+.overlay > :is(.vignette, .grain, .brand, .controls) {
+  transition: opacity 900ms linear 1500ms;
+}
+
+.overlay--inking > :is(.vignette, .grain, .brand, .controls) {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .overlay > :is(.vignette, .grain, .brand, .controls),
+  .loader--open .loader__enso {
+    transition: none;
+  }
 }
 
 /* ── studio reticle cursor ────────────────────────────────────────────────── */

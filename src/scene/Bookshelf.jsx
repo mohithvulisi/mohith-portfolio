@@ -479,7 +479,8 @@ export function Bookshelf() {
           </mesh>
         </group>
 
-        <instancedMesh ref={booksRef} args={[assets.geometry, assets.bookMaterial, books.length]} castShadow receiveShadow />
+        {/* drawn first: the books hide most of what is behind them */}
+        <instancedMesh renderOrder={-1} ref={booksRef} args={[assets.geometry, assets.bookMaterial, books.length]} castShadow receiveShadow />
 
         {settings.shadows &&
           SHELF.boardTops.map((y, i) => (

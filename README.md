@@ -68,11 +68,17 @@ src/ui/                    HUD, fore-edge navigator, plain version, cursor
 
 ### Why it runs at 60 fps on integrated graphics
 
-The library never changes, so it is not redrawn. On load it is rendered once per viewpoint (on the shelf, and in front of it) into a colour + depth texture, with soft shadow maps that would be too expensive to draw every frame. Each frame paints that capture on a single quad, reprojected through the plane of the shelf so mouse sway, page pans and pinch zoom stay correct, and writes its depth so the live book and dust are still hidden behind the shelf where they should be. Only the book, its glow and the dust are drawn for real. The room goes live only while the camera flies between viewpoints, at reduced resolution.
+The library never changes, so it is not redrawn. On load it is rendered once per viewpoint (on the shelf, and in front of it) into a colour + depth texture, with soft shadow maps that would be too expensive to draw every frame. Each frame paints that capture on a single quad, reprojected through the plane of the shelf so mouse sway, page pans and pinch zoom stay correct, and writes its depth so the live book and dust are still hidden behind the shelf where they should be. Only the book, its glow and the dust are drawn for real. While the camera flies between the two viewpoints, both captures are projected onto the shelf's real geometry without any lighting, so the flight runs at full resolution.
 
 Depth of field is a blurred copy of the near capture, so the focus pull on arrival is a crossfade. The glow around the spine is an additive halo rather than a bloom pass, tone mapping (AgX) happens in the renderer, and grain and vignette are CSS layers. Measured on integrated graphics at 2000×1125: 71 ms per frame before, about 8 ms on the shelf and 12 ms while reading after.
 
 Photos are inked and the first spreads uploaded behind the loader; later pages render in idle time and wait while a page is turning, so a turn never stalls. If the frame rate drops, only the canvas resolution adapts; textures are never rebuilt.
+
+The opening is one brush stroke and one shader. The loading circle is painted bristle by bristle in a worker (`src/ui/enso.js`), because the main thread is busy drawing pages; then `src/scene/ink.js` bleeds ink out of it across the paper until the library shows through. It only draws while the ink is moving.
+
+Pages ink themselves the first time they are read: line work, then shading, then colour. The leaf shader (`src/shaders/pageCurl.frag.glsl`) works all three out from the finished page texture, so nothing is drawn twice, and `motion.inked` holds each page's progress.
+
+Opening a project lifts its printed card off the page. `src/ui/lift.js` cuts the card out of the page texture and unfolds it into the detail panel in one GSAP timeline; closing plays it backwards. The page shows bare paper where the card was, and the 3D scene stops redrawing until it returns.
 
 The spine's pulse follows `I(t) = 1.8 + 2.4(1 + sin ωt)/2`, with ω easing between 3.2 and 6.4 rad/s on hover.
 
@@ -81,7 +87,7 @@ The spine's pulse follows `I(t) = 1.8 + 2.4(1 + sin ωt)/2`, with ω easing betw
 - The leaves are modelled as thick slabs so the volume has a believable spine; with a small page count each turn moves a visible step of paper.
 - Clicks and hovers are resolved on the resting page planes, so a page cannot be clicked while it is mid-turn.
 - Pages render on the client the first time a spread comes near; on a slow phone a far jump can show plain paper for a moment before the ink lands.
-- The cached room is reprojected through one plane, so very large camera moves would show it as flat; the only large move (the flight to and from the shelf) renders the room live instead.
+- The cached room only holds what each viewpoint could see. The flight to and from the shelf is covered by the two captures; a new, larger camera move would need its own capture.
 - The live hero book is not in the room captures, so on the shelf it does not cast a spot-light shadow onto its neighbours.
 - Page art uses Google Fonts. Offline, the canvas falls back to system fonts.
 - Turning very fast lets several curling leaves overlap briefly in the air.

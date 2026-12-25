@@ -54,7 +54,9 @@ export default function App() {
 
   useEffect(() => {
     if (!webgl) return;
-    preloadAssets((progress) => useStore.setState({ loadProgress: progress })).then(() => useStore.setState({ ready: true }));
+    preloadAssets((progress) => useStore.setState({ loadProgress: progress })).then(() =>
+      setTimeout(() => useStore.setState({ ready: true }), 50) // let the loader catch up: drawing the pages blocks it
+    );
   }, [webgl]);
 
   // the opening shot plays once the room is captured and the loader lifts

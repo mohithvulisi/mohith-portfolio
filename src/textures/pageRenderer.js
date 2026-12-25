@@ -11,7 +11,7 @@ const SHU = "#b93824";
 const EMERALD = "#0b4936";
 
 export const FONT = {
-  display: '"Syne", "Zen Kaku Gothic New", sans-serif',
+  display: '"Unbounded", "Syne", "Zen Kaku Gothic New", sans-serif',
   kanji: '"Dela Gothic One", "Zen Kaku Gothic New", sans-serif',
   editorial: '"Instrument Serif", Georgia, serif',
   ui: '"Zen Kaku Gothic New", system-ui, sans-serif',
