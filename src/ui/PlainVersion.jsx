@@ -18,7 +18,7 @@ export function PlainVersion({ canReturn = true }) {
       [...p.years]
         .reverse()
         .flatMap((year) => year.projects.map((proj) => ({ ...proj, year: year.label })))
-        .sort((a, b) => Boolean(b.story) - Boolean(a.story)), // the two with a story lead
+        .sort((a, b) => Boolean(b.story) - Boolean(a.story)), // projects with a story lead
     [p.years]
   );
 
@@ -57,14 +57,11 @@ export function PlainVersion({ canReturn = true }) {
       <main className="plain__page">
         <header className="plain__header">
           <div className="plain__hero-copy">
-            <p className="plain__tagline">
-              <span className="plain__tag-kanji" aria-hidden="true">問</span>
-              “{p.tagline}”
-            </p>
             <h1 ref={heading} tabIndex={-1} className="plain__name">
               {p.name}
             </h1>
             <p className="plain__role">{p.role}</p>
+            {p.summary && <p className="plain__summary">{p.summary}</p>}
             {p.award && (
               <p className="plain__award">
                 <a href="#plain-hackathons">{p.award.title}</a> · {p.award.note}

@@ -985,25 +985,6 @@ body {
   border-bottom: 2px solid var(--sumi);
 }
 
-.plain__tagline {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 16px;
-  font: 22px var(--font-editorial);
-  color: var(--ink-2);
-}
-
-.plain__tag-kanji {
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  background: var(--shu);
-  color: var(--washi);
-  font: normal 13px var(--font-kanji);
-}
-
 .plain__name {
   margin: 0 0 12px;
   font: 600 clamp(38px, 6vw, 64px) / 0.96 var(--font-display);
@@ -1012,9 +993,15 @@ body {
 }
 
 .plain__role {
-  margin: 0 0 20px;
+  margin: 0 0 8px;
   font: 500 18px/1.4 var(--font-ui);
   color: var(--ink-2);
+}
+
+.plain__summary {
+  max-width: 34em;
+  margin: 0 0 20px;
+  font: 500 16px/1.5 var(--font-ui);
 }
 
 .plain__award {
@@ -1135,13 +1122,39 @@ body {
   border: 1.5px solid var(--sumi);
 }
 
-/* the two projects with a story take the full width: picture on one side, story on the other */
+/* projects with a story take the full width: picture on one side, story on the other */
 .plain__card--story {
   grid-column: 1 / -1;
 }
 
+/* the beats run as one strip on wide screens, and in pairs below that */
 .plain__card--story .story__beats {
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+}
+
+@media (max-width: 899px) {
+  .plain__card--story .story__beats li:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 900px) {
+  .plain__card--story .story__beats {
+    grid: auto / auto-flow minmax(0, 1fr);
+    gap: 28px;
+  }
+
+  .plain__card--story .story__beats li {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .plain__card--story .story__beats img {
+    width: 100%;
+    height: 200px;
+    object-position: left bottom;
+  }
 }
 
 .plain__card--story .plain__card-shot {

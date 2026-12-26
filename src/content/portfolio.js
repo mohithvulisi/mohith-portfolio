@@ -15,6 +15,7 @@ export const portfolio = {
   tagline: "What am I?",
   name: "Mohith Sai Vulisi",
   role: "Data & AI Developer",
+  summary: "I build data dashboards, LLM apps and interactive web interfaces. Looking for an internship in data or AI development.",
   award: { title: "2nd place, ZENITH '26", note: "National-level hackathon, 350 teams", seal: ["2nd", "place"] },
   college: { name: "MLRIT", branch: "CSE (DS)", year: "II-I year" },
   extraRole: "A designer in SCYTE",
@@ -102,11 +103,19 @@ export const portfolio = {
           note: "2nd place, ZENITH '26",
           category: "Data & Security",
           line: "One question, three people, three different answers. It hides personal data in a bank's database by who is asking.",
-          crop: { focus: [0.36, 0.42], zoom: 1.04 },
-          featured: true,
           description: "Role-based data masking proxy for banks, built by a team of four. It finds personal data on its own and masks every answer by role. I worked on the web console's design and frontend, and on testing the masking.",
           stack: ["Python", "FastAPI", "React", "TypeScript", "PostgreSQL", "MySQL"],
           repoUrl: "https://github.com/mohithvulisi/kavach",
+          story: {
+            intro: "December 2026. A bank's staff can see far more than their job needs. Four of us had 36 hours to fix that.",
+            art: "badges",
+            beats: [
+              { art: "console", text: "I worked on the console's design and frontend: one customer, three badges, side by side. Then I tested ways around the masking." },
+              { art: "leak", time: "Friday, 12:39 pm", text: "We attacked our own live server. Three exclamation marks were enough to unmask “Harish!!!”." },
+              { art: "insiders", time: "Friday, 7:12 pm", text: "The jury asked about staff who use the systems all day. So Tellers and Branch Managers got badges too." },
+              { art: "guess", time: "Saturday, 1 am", text: "A query could try every PAN number until one matched. We closed that too, and took second of 350 teams." }
+            ]
+          },
           images: [
             "/assets/projects/kavach-compare.webp",
             "/assets/projects/kavach-catalog.webp"

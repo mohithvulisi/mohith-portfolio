@@ -27,7 +27,7 @@ Node 18+.
 2. **Hackathon:** add `{ name: "Event", note: "optional" }` to `hackathons`. With `images`, its card opens a popup.
 3. **Certificate:** add `{ name: "Course", issuer: "optional", certificateUrl: "optional" }` to `certificates`.
 4. **New year:** push `{ label: "3rd year", projects: [ ... ] }` onto `years`; the "to be continued" page at the end moves on to the next year by itself.
-5. Optional per item: `description`, `line` (the sentence printed on its page), `stack: []`, `repoUrl`, `liveUrl`, `images: []`, `crop` (which part of the picture to print) and `story` (its own pages; see Chimtu). Pages, table of contents, page numbers and page count all re-flow on their own.
+5. Optional per item: `description`, `line` (the sentence printed on its page), `stack: []`, `repoUrl`, `liveUrl`, `images: []`, `crop` (which part of the picture to print) and `story` (its own pages; see Kavach). Each story beat names a drawing in `ART` (`src/textures/pageRenderer.js`) and a picture of it for the Quick view, `public/assets/story/<art>.webp`. Pages, table of contents, page numbers and page count all re-flow on their own.
 
 The résumé is `public/Mohith-Sai-Vulisi-Resume.pdf`, linked from `links.resume`; `award` sets the line on the cover.
 
