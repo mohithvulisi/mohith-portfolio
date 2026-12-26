@@ -154,7 +154,8 @@ const roundCorner = (cx, cy, r, a0, a1, n = 4) => range(n + 1, (k) => [cx + r * 
 
 // ── books ───────────────────────────────────────────────────────────────────
 
-const COLOURS = ["#54201b", "#22394a", "#8a6a34", "#2c4436", "#c9b68f", "#3a2c40", "#74382a", "#1d232b", "#58422f", "#7d8a86", "#5f201d", "#d9ccb0", "#41586b", "#5c6240", "#2e211c", "#b98a4a"];
+// no greens: the only green book on the shelves is the portfolio
+const COLOURS = ["#54201b", "#22394a", "#8a6a34", "#46505c", "#c9b68f", "#3a2c40", "#74382a", "#1d232b", "#58422f", "#7d8a86", "#5f201d", "#d9ccb0", "#41586b", "#6a6158", "#2e211c", "#b98a4a"];
 
 const layoutBooks = () => {
   const rand = seeded(4242);

@@ -74,11 +74,8 @@ const BOOK_FLIGHT_ARC = new Vector3(0, 0.22, 1.05);
 const P0 = new Vector3(4.2, 1.8, 7.5);
 const T0 = new Vector3(1.1, 0.9, 0);
 
-const viewport = { aspect: 16 / 9, fov: 38 };
-export const setViewport = (aspect, fov) => {
-  viewport.aspect = aspect;
-  viewport.fov = fov;
-};
+const viewport = { aspect: 16 / 9, fov: 38, height: 900 };
+export const setViewport = (aspect, fov, height) => Object.assign(viewport, { aspect, fov, height });
 
 const fitDistance = (width, height) => {
   const t = Math.tan(MathUtils.degToRad(viewport.fov) / 2);
@@ -99,12 +96,15 @@ const CAMERA_POSES = {
     const state = useStore.getState();
     const singlePage = options.singlePage ?? state.singlePage;
     const pageSide = options.pageSide ?? state.pageSide;
-    // room below the spread for the pager
     const width = singlePage ? BOOK.pageW * 1.1 : (BOOK.pageW * 2 + 0.06) * 1.08;
-    const d = fitDistance(width, BOOK.pageH * 1.3);
+    // A spread fits between the buttons (62px) and the page strip (82px). On phones
+    // the buttons sit above the page or, held sideways, beside it.
+    const between = !singlePage && viewport.height > 480;
+    const y = between ? -0.05 : -0.13;
+    const d = fitDistance(width, BOOK.pageH * (between ? Math.max(1.3, 1.05 / (1 - 144 / viewport.height)) : 1.3));
     const x = singlePage ? (pageSide === "right" ? 1 : -1) * BOOK.pageW * 0.5 : 0;
-    out.p.set(x, d * 0.1 - 0.1, d);
-    out.t.set(x, -0.13, 0);
+    out.p.set(x, d * 0.1 + y + 0.03, d);
+    out.t.set(x, y, 0);
   },
   back: (out) => CAMERA_POSES.inspect(out)
 };

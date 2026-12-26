@@ -663,7 +663,28 @@ const sprite = (g, name, cx, cy, h, tilt = 0) => {
   g.ctx.restore();
 };
 
-// Panel art for the stories, painted to fill `b`.
+// Part of a project's screenshot, lying on the page like a card.
+const screenshot = (g, name, [x, y, w, h], cx, cy, height, tilt) => {
+  const img = images.get(`/assets/projects/${name}.webp`);
+  if (!img) return;
+  const { ctx } = g;
+  const k = height / h;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(tilt);
+  roundRect(ctx, (-w * k) / 2, -height / 2, w * k, height, 17 * k);
+  ctx.save();
+  ctx.clip();
+  ctx.drawImage(img, x, y, w, h, (-w * k) / 2, -height / 2, w * k, height);
+  ctx.restore();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 4.4 * g.u;
+  ctx.stroke();
+  ctx.restore();
+};
+
+// Panel art for the stories, painted to fill `b`. The quick view shows the beats'
+// art as pictures: public/assets/story/<art>.webp.
 const ART = {
   phones(g, b) {
     fill(g, b, INK);
@@ -735,6 +756,161 @@ const ART = {
     inkPath(g.ctx, [[b.x - 10, cy - h * 0.04], [b.x + b.w + 10, cy - h * 0.05]], g.rand, 3 * g.u);
     g.ctx.stroke();
     g.ctx.restore();
+  },
+  // the console's own cards: one customer, as each badge sees them
+  badges(g, b) {
+    fill(g, b, INK);
+    const cy = b.y + b.h * 0.52;
+    focusLines(g, b, b.x + b.w * 0.5, cy, { count: 90, inner: 0.5, color: PAPER, width: 1.6 });
+    const h = Math.min(b.h * 0.92, b.w * 0.68);
+    screenshot(g, "kavach-compare", [25, 126, 302, 592], b.x + b.w * 0.18, cy + b.h * 0.05, h * 0.86, -0.1);
+    screenshot(g, "kavach-compare", [661, 126, 302, 592], b.x + b.w * 0.82, cy + b.h * 0.05, h * 0.86, 0.1);
+    screenshot(g, "kavach-compare", [343, 126, 302, 592], b.x + b.w * 0.5, cy, h, 0);
+  },
+  console(g, b) {
+    fill(g, b, SHU);
+    gradientTone(g, b, 9, (nx, ny) => 0.04 + ny * 0.26);
+    screenshot(g, "kavach-catalog", [0, 0, 1280, 800], b.x + b.w * 0.6, b.y + b.h * 0.5, b.h * 0.78, -0.07);
+  },
+  // a support ticket with every private word covered, except one
+  leak(g, b) {
+    fill(g, b, GOLD);
+    const { ctx, u } = g;
+    const w = Math.min(b.w * 0.74, b.h * 1.1);
+    const h = b.h * 0.84;
+    focusLines(g, b, b.x + b.w * 0.46, b.y + b.h * 0.5, { count: 80, inner: 0.7, width: 1.6 });
+    ctx.save();
+    ctx.translate(b.x + b.w * 0.46, b.y + b.h * 0.5);
+    ctx.rotate(-0.05);
+    roundRect(ctx, -w / 2, -h / 2, w, h, 12 * u);
+    ctx.fillStyle = PAPER;
+    ctx.fill();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 4.4 * u;
+    ctx.stroke();
+    const line = h * 0.125;
+    // [from, to, covered], across the ticket
+    [
+      [[0.08, 0.3], [0.34, 0.62, 1], [0.66, 0.9]],
+      [[0.08, 0.5], [0.54, 0.9, 1]],
+      [[0.08, 0.36, 1], [0.4, 0.78]],
+      [[0.08, 0.24], [0.28, 0.58, 1]]
+    ].forEach((row, i) =>
+      row.forEach(([from, to, covered]) => {
+        const thick = line * (covered ? 0.62 : 0.14);
+        ctx.fillStyle = covered ? INK : "rgba(20,17,15,0.5)";
+        ctx.fillRect(w * (from - 0.5), -h * 0.36 + i * line - thick / 2, w * (to - from), thick);
+      })
+    );
+    const size = Math.min(h * 0.24, w * 0.2);
+    outlinedText(g, "Harish!!!", 0, h * 0.27, size, { fill: SHU, stroke: PAPER, family: "label", weight: "600", align: "center", baseline: "middle" });
+    ctx.strokeStyle = SHU;
+    ctx.lineWidth = 4.4 * u;
+    [0, 0.05].forEach((slip) => {
+      ctx.beginPath();
+      ctx.ellipse(0, h * 0.265, size * (2.15 + slip), size * (0.84 - slip), -0.03 - slip, 0.4, 6.5);
+      ctx.stroke();
+    });
+    ctx.restore();
+  },
+  insiders(g, b) {
+    fill(g, b, EMERALD);
+    gradientTone(g, b, 9, (nx, ny) => 0.05 + ny * 0.3);
+    const { ctx, u } = g;
+    const h = Math.min(b.h * 0.66, b.w * 0.6);
+    const w = h * 0.7;
+    [
+      ["Teller", GOLD, 0.34, 0.5, -0.07],
+      ["Manager", SHU, 0.72, 0.6, 0.06]
+    ].forEach(([title, color, x, y, tilt]) => {
+      ctx.save();
+      ctx.translate(b.x + b.w * x, b.y + b.h * y);
+      ctx.rotate(tilt);
+      ctx.strokeStyle = PAPER;
+      ctx.lineWidth = 7 * u;
+      ctx.beginPath();
+      ctx.moveTo(-w * 0.34, -b.h);
+      ctx.lineTo(0, -h * 0.46);
+      ctx.lineTo(w * 0.34, -b.h);
+      ctx.stroke();
+      roundRect(ctx, -w / 2, -h / 2, w, h, 14 * u);
+      ctx.fillStyle = PAPER;
+      ctx.fill();
+      ctx.save();
+      ctx.clip();
+      ctx.fillStyle = color;
+      ctx.fillRect(-w / 2, -h / 2, w, h * 0.62);
+      ctx.fillStyle = INK;
+      ctx.beginPath();
+      ctx.arc(0, -h * 0.17, h * 0.105, 0, Math.PI * 2);
+      ctx.moveTo(-h * 0.22, h * 0.17);
+      ctx.ellipse(0, h * 0.17, h * 0.22, h * 0.2, 0, Math.PI, 0);
+      ctx.fill();
+      ctx.fillRect(-w / 2, h * 0.12, w, 4 * u);
+      ctx.fillStyle = PAPER;
+      ctx.fillRect(-w / 2, h * 0.12 + 4 * u, w, h);
+      ctx.restore();
+      roundRect(ctx, -w / 2, -h / 2, w, h, 14 * u);
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 4.4 * u;
+      ctx.stroke();
+      roundRect(ctx, -w * 0.12, -h * 0.45, w * 0.24, h * 0.05, h * 0.025);
+      ctx.fillStyle = INK;
+      ctx.fill();
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = font(fitSize(ctx, title, w * 0.84, h * 0.15, "label", "600"), "label", "600");
+      ctx.fillText(title, 0, h * 0.32);
+      ctx.restore();
+    });
+  },
+  // every possible number, one after another, and the armour (kavach) they stop at
+  guess(g, b) {
+    fill(g, b, INK);
+    const { ctx, u } = g;
+    const size = b.h * 0.062;
+    ctx.save();
+    ctx.font = font(size, "label", "500");
+    ctx.textBaseline = "middle";
+    const step = ctx.measureText("AAAAA0000A").width + size;
+    for (let row = 0; row * size * 1.45 < b.h; row += 1) {
+      for (let col = 0; col * step < b.w + step; col += 1) {
+        const n = String(row * 7 + col + 1).padStart(4, "0");
+        ctx.fillStyle = `rgba(242,237,226,${0.7 - (0.5 * col * step) / b.w})`;
+        ctx.fillText(`AAAAA${n}A`, b.x + col * step - (row % 2) * step * 0.4 + size, b.y + (row + 0.6) * size * 1.45);
+      }
+    }
+    const s = Math.min(b.h * 0.4, b.w * 0.34);
+    ctx.translate(b.x + b.w * 0.56, b.y + b.h * 0.5);
+    ctx.rotate(0.05);
+    const shield = (k) => {
+      ctx.beginPath();
+      ctx.moveTo(0, -s * k);
+      ctx.quadraticCurveTo(s * 0.45 * k, -s * 0.72 * k, s * 0.84 * k, -s * 0.7 * k);
+      ctx.bezierCurveTo(s * 0.88 * k, s * 0.2 * k, s * 0.5 * k, s * 0.74 * k, 0, s * k);
+      ctx.bezierCurveTo(-s * 0.5 * k, s * 0.74 * k, -s * 0.88 * k, s * 0.2 * k, -s * 0.84 * k, -s * 0.7 * k);
+      ctx.quadraticCurveTo(-s * 0.45 * k, -s * 0.72 * k, 0, -s * k);
+      ctx.closePath();
+    };
+    shield(1.06);
+    ctx.fillStyle = INK;
+    ctx.fill();
+    shield(1);
+    ctx.fillStyle = GOLD;
+    ctx.fill();
+    shield(0.84);
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 5 * u;
+    ctx.stroke();
+    ctx.fillStyle = INK;
+    ctx.beginPath();
+    ctx.arc(0, -s * 0.14, s * 0.17, 0, Math.PI * 2);
+    ctx.moveTo(-s * 0.07, -s * 0.08);
+    ctx.lineTo(s * 0.07, -s * 0.08);
+    ctx.lineTo(s * 0.14, s * 0.34);
+    ctx.lineTo(-s * 0.14, s * 0.34);
+    ctx.fill();
+    ctx.restore();
   },
   "chimtu-lift"(g, b) {
     fill(g, b, SHU);

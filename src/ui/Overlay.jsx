@@ -4,7 +4,7 @@ import { book, hitElements, motion, PHASE, useStore } from "../store/useStore";
 import { activateHit, director, registerVeil } from "../scene/director";
 import { BACK_SEALS } from "../textures/proceduralArt";
 import { portfolio } from "../content/portfolio";
-import { ensoSize, maxDpr, prefersReducedMotion } from "../utils/device";
+import { ensoSize, isCoarsePointer, maxDpr, prefersReducedMotion } from "../utils/device";
 import { runEnso } from "./enso";
 import { lift } from "./lift";
 import { Story } from "./Story";
@@ -98,7 +98,7 @@ const HintToast = () => {
       <span className="shelf-cue__kanji" aria-hidden="true">
         壱
       </span>
-      <span className="shelf-cue__text">Pick the green book on the middle shelf, or press Enter</span>
+      <span className="shelf-cue__text">{isCoarsePointer() ? "Tap the glowing green book on the middle shelf" : "Pick the glowing green book on the middle shelf, or press Enter"}</span>
       <button type="button" className="shelf-cue__dismiss" onClick={() => useStore.getState().markHintSeen()} aria-label="Dismiss hint">
         <Icon name="close" />
       </button>

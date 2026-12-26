@@ -130,7 +130,7 @@ const HALO_FRAGMENT = /* glsl */ `
     float dist = length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
     float outside = smoothstep(-0.012, 0.022, dist);
     float r = max(dist, 0.0);
-    float glow = exp(-r * 5.0) * 0.3 + exp(-r * 26.0) * 0.4;
+    float glow = exp(-r * 5.0) * 0.62 + exp(-r * 22.0) * 0.7;
     gl_FragColor = vec4(uColor, glow * outside * uIntensity);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -322,8 +322,8 @@ export function HeroBook() {
     const backOuter = physicalFrom(art.back, glint);
     const haloUniforms = {
       uIntensity: { value: 0 },
-      uColor: { value: new Color(1.0, 0.74, 0.36) },
-      uHalf: { value: new Vector2(0.75, 1.55) },
+      uColor: { value: new Color(0.16, 0.96, 0.56) },
+      uHalf: { value: new Vector2(1.2, 2) },
       uCore: { value: new Vector2(BOOK.totalT / 2 - 0.02, BOOK.coverH / 2 - 0.02) }
     };
     const halo = new ShaderMaterial({
@@ -364,7 +364,7 @@ export function HeroBook() {
       glint,
       halo,
       haloUniforms,
-      haloPlane: new PlaneGeometry(1.5, 3.1),
+      haloPlane: new PlaneGeometry(2.4, 4),
       cloth,
       headbandMat,
       ribbonMat,
@@ -861,13 +861,13 @@ export function HeroBook() {
     const onShelf = Math.pow(1 - s, 3) * (b.fromShelf ? 1 : 0);
     const shelfGlow = intensity * motion.glow * onShelf;
     parts.spineMat.emissiveIntensity = shelfGlow * 0.24;
-    parts.coverOuter.emissiveIntensity = shelfGlow * 0.08;
+    parts.coverOuter.emissiveIntensity = shelfGlow * 0.14;
     parts.backOuter.emissiveIntensity = shelfGlow * 0.04;
     parts.cloth.emissiveIntensity = shelfGlow * 0.025;
 
     if (halo.current) {
       const hover = 1 + motion.hoverSlide * 0.35;
-      parts.haloUniforms.uIntensity.value = (0.38 + 0.45 * ((intensity - 1.35) / 1.8)) * onShelf * motion.glow * hover;
+      parts.haloUniforms.uIntensity.value = (0.8 + 0.6 * ((intensity - 1.35) / 1.8)) * onShelf * motion.glow * hover;
       halo.current.visible = parts.haloUniforms.uIntensity.value > 0.002;
       halo.current.position.set(frame.position.x, frame.position.y, frame.position.z + BOOK.coverW / 2 + BOOK.spineT + 0.012);
       halo.current.quaternion.copy(state.camera.quaternion);

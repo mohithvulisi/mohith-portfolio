@@ -55,7 +55,7 @@ export const useStore = create((set, get) => ({
   plain: false,
   help: false,
   detail: null, // { type, item, year } for the project / card overlay
-  hintSeen: storage.get("dc.hintSeen", false),
+  hintSeen: false, // for this visit only: the way in should be easy to find every time
   hoveredHit: null, // { key, pageIndex, rect } under the pointer
   focusedHit: null, // same shape, for keyboard focus
   cursor: "default", // custom cursor mode
@@ -75,10 +75,7 @@ export const useStore = create((set, get) => ({
       storage.set("dc.muted", !s.muted);
       return { muted: !s.muted };
     }),
-  markHintSeen: () => {
-    storage.set("dc.hintSeen", true);
-    set({ hintSeen: true });
-  }
+  markHintSeen: () => set({ hintSeen: true })
 }));
 
 // ── animated values ─────────────────────────────────────────────────────────

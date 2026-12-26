@@ -5,7 +5,7 @@ export const Story = ({ story }) => (
     <ol className="story__beats">
       {story.beats.map((beat) => (
         <li key={beat.text}>
-          {beat.art.startsWith("chimtu-") && <img src={`/assets/story/${beat.art}.webp`} alt="" loading="lazy" />}
+          <img src={`/assets/story/${beat.art}.webp`} alt="" loading="lazy" onError={(e) => (e.currentTarget.hidden = true)} />
           <p>
             {beat.time && <strong>{beat.time}</strong>}
             {beat.text}

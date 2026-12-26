@@ -15,7 +15,7 @@ export function CameraRig() {
 
   useEffect(() => {
     const aspect = size.width / size.height;
-    setViewport(aspect, camera.fov);
+    setViewport(aspect, camera.fov, size.height);
     const singlePage = aspect < 1;
     const st = useStore.getState();
     if (singlePage !== st.singlePage) {

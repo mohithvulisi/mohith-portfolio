@@ -31,7 +31,7 @@ export const loadFonts = async () => {
   await Promise.race([Promise.allSettled(loads), new Promise((resolve) => setTimeout(resolve, 3500))]);
 };
 
-const STORY_ART = ["lift", "drop", "climb", "sit"].map((pose) => `/assets/story/chimtu-${pose}.webp`);
+const STORY_ART = [...["lift", "drop", "climb", "sit"].map((pose) => `/assets/story/chimtu-${pose}.webp`), "/assets/projects/kavach-catalog.webp"];
 
 export const LIBRARY_LIGHT = "/assets/library-light.webp";
 
