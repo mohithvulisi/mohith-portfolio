@@ -1,6 +1,7 @@
-// The library, modelled as one mesh: shelves with moulded edges, about a hundred
+// The library, modelled as one mesh: shelves with moulded edges, about seventy
 // hardcovers with rounded spines, overhanging boards and recessed page blocks, a
-// trailing plant, a vase, and Chimtu as a vinyl figure.
+// trailing plant, a vase, a paper lantern, and Chimtu as a vinyl figure. It stands
+// in water, so there is nothing below that.
 //
 // Every surface is a grid ("patch"), so every surface owns one rectangle of the
 // light map. tools/bake traces that map from this same geometry: if anything here
@@ -8,20 +9,21 @@
 
 import { BufferAttribute, BufferGeometry, Color, Quaternion, Vector3 } from "three";
 import { seeded } from "../../textures/pageRenderer";
-import { BOOK, SHELF } from "../metrics";
+import { BOOK, SHELF, WATER } from "../metrics";
 import figure from "./figure.json";
+import { LANTERN } from "./lights";
 
 export const LIGHTMAP_SIZE = 2048;
 export const LIGHTMAP_WHITE = 6; // the light a full-white texel stands for
-export const SURFACE = { wood: 0, cloth: 1, leather: 2, paper: 3, brass: 4, glaze: 5, wall: 6, vinyl: 7, leaf: 8, soil: 9 };
+export const SURFACE = { wood: 0, cloth: 1, leather: 2, paper: 3, brass: 4, glaze: 5, wall: 6, vinyl: 7, leaf: 8, soil: 9, lantern: 10 };
 // base colour of each surface, in the order above; a vertex tint multiplies it
-export const ALBEDO = [[0.15, 0.07, 0.031], [1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1], [0.03, 0.02, 0.014]];
+export const ALBEDO = [[0.15, 0.07, 0.031], [1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1], [0.03, 0.02, 0.014], [1, 1, 1]];
 
 const DEPTH = 1.65;
 const BOARD = 0.13;
 const SIDE = 0.22;
 const TOP = 5.05;
-const BOTTOM = -4.25;
+const BOTTOM = WATER - 0.3;
 const BACK = SHELF.front - DEPTH;
 const HERO_GAP = [SHELF.heroSlot[0] - BOOK.totalT / 2 - 0.014, SHELF.heroSlot[0] + BOOK.totalT / 2 + 0.014];
 
@@ -223,12 +225,17 @@ const layoutBooks = () => {
     add(x, y, t, h, 1.12, { flat: true, open: true }).binding = "cloth";
     y += t;
   });
-  return { books, pileTop: y };
+  // drawn for all three shelves, or the seed would deal every book anew; the lowest
+  // is under water, and the lantern stands where the middle left row ends
+  const kept = books.filter((b) => b.y > WATER && !(b.y === SHELF.boardTops[1] && b.x < SHELF.bays[0][1] && b.x > LANTERN.base[0] - LANTERN.radius - 0.35));
+  kept.filter((b) => b.y === SHELF.boardTops[1] && b.x < SHELF.bays[0][1]).at(-1).open = true;
+  return { books: kept, pileTop: y };
 };
 
 // Where each spine's artwork sits on the sheet, in world units.
 const SHEET_W = 8.6;
 const SHEET_ROW = 2.32;
+const KANJI = 0.64; // the character painted on the lantern
 const packSpines = (books) => {
   let x = 0;
   let row = 0;
@@ -240,7 +247,11 @@ const packSpines = (books) => {
     b.art = { x, y: row * SHEET_ROW, w: b.t, h: b.h };
     x += b.t + 0.02;
   });
-  return { w: SHEET_W, h: (row + 1) * SHEET_ROW };
+  if (x + KANJI > SHEET_W) {
+    x = 0;
+    row += 1;
+  }
+  return { w: SHEET_W, h: (row + 1) * SHEET_ROW, kanji: { x, y: row * SHEET_ROW, w: KANJI, h: KANJI } };
 };
 
 const addBook = (mesher, b, sheet) => {
@@ -368,7 +379,7 @@ const addShelves = (mesher) => {
     ...roundCorner(front - 0.045, -0.045, 0.045, -0.7, Math.PI / 2, 7),
     [BACK, 0]
   ];
-  [BOTTOM + 0.3, ...SHELF.boardTops, TOP].forEach((y, row) =>
+  [...SHELF.boardTops, TOP].map((y, k) => [y, k + 1]).slice(1).forEach(([y, row]) =>
     SHELF.bays.forEach(([x0, x1], bay) =>
       extrude(mesher, {
         profile: nose,
@@ -445,7 +456,7 @@ const addShelves = (mesher) => {
     ...wood(0.7)
   });
 
-  // the room behind and below
+  // the room behind
   [
     [-16, left],
     [right, 16]
@@ -461,16 +472,6 @@ const addShelves = (mesher) => {
       seed: k
     })
   );
-  mesher.patch({
-    cols: 2,
-    rows: 2,
-    at: (i, j) => [i ? 16 : -16, BOTTOM, j ? BACK : 5],
-    size: [32, 5 - BACK],
-    density: 10,
-    material: SURFACE.wood,
-    tint: [0.7, 0.62, 0.56],
-    seed: 0.33
-  });
 };
 
 // ── things on the shelves ───────────────────────────────────────────────────
@@ -610,6 +611,38 @@ const addVase = (mesher) => {
   });
 };
 
+// A paper lantern: lacquered caps, and paper over bamboo rings
+const addLantern = (mesher, sheet) => {
+  const { base, radius, height } = LANTERN;
+  const cap = { material: SURFACE.vinyl, tint: [0.012, 0.009, 0.008], density: 60 };
+  const neck = 0.24;
+  const paper = [0.11, height - 0.11];
+  lathe(mesher, [[0, 0], [0.24, 0], [0.265, 0.02], [0.265, 0.1], [0.25, 0.12], [0, 0.12]], base, cap);
+  lathe(mesher, [[0, height - 0.12], [0.25, height - 0.12], [0.265, height - 0.1], [0.265, height - 0.02], [0.24, height], [0.1, height], [0.09, height + 0.035], [0, height + 0.035]], base, cap);
+  const rings = 11;
+  const segments = 64;
+  const rows = rings * 6 + 1;
+  const profile = range(rows, (j) => {
+    const f = j / (rows - 1);
+    const sag = Math.abs(Math.sin(f * rings * Math.PI)) * 0.007; // the paper dips between the rings
+    return [neck + (radius - neck) * Math.sin(f * Math.PI) ** 0.62 - sag, lerp(paper[0], paper[1], f)];
+  });
+  const turn = 0.5 / (2 * Math.PI) + 0.5; // the character looks at the reader
+  const { kanji } = sheet;
+  const inside = (v) => Math.min(0.99, Math.max(0.01, v));
+  lathe(mesher, profile, base, {
+    segments,
+    density: 30,
+    material: SURFACE.lantern,
+    art: (i, j) => {
+      const u = inside((((i / segments - turn) * 2 * Math.PI * radius) / 0.6) + 0.5);
+      const v = inside(0.5 - (profile[j][1] - height / 2) / 0.6);
+      return [(kanji.x + u * kanji.w) / sheet.w, (kanji.y + v * kanji.h) / sheet.h];
+    },
+    local: (i, j) => [i / segments, j / (rows - 1), rings]
+  });
+};
+
 // Chimtu, part by part (exported from his own model), each part a rounded box
 const addFigure = (mesher, floor) => {
   const scale = 0.62;
@@ -654,6 +687,7 @@ export const createLibrary = () => {
   books.forEach((b) => addBook(mesher, b, sheet));
   addPlant(mesher);
   addVase(mesher);
+  addLantern(mesher, sheet);
   addFigure(mesher, pileTop);
   return { geometry: mesher.finish(), books, sheet };
 };

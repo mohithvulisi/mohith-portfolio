@@ -1,14 +1,11 @@
-// One material for the whole library. Soft light, shadows and colour bounce come
-// from the baked map; this adds what a surface does close up: grain, weave, pores,
-// foil, and the window reflected in anything glossy. It only runs while the room
+// One physically based material for the whole library. Soft light, shadows and colour
+// bounce come from the baked map; this adds what a surface does close up: grain, weave,
+// pores, foil, and the room, the window and the lantern reflected in anything glossy. It only runs while the room
 // is captured (see Effects.jsx), so it can afford to be thorough.
 
 import { CanvasTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, ShaderMaterial, SRGBColorSpace, Texture } from "three";
 import { ALBEDO, LIGHTMAP_WHITE, SURFACE } from "./geometry";
-import { AMBIENT, AREA_LIGHTS, SUN } from "./lights";
-
-const float = (x) => (Number.isInteger(x) ? `${x}.0` : String(x));
-const vec = (v) => `vec${v.length}(${v.map(float).join(", ")})`;
+import { AREA_LIGHTS, float, LANTERN, MOON, MOON_GLSL, vec } from "./lights";
 
 const VERTEX = /* glsl */ `
   attribute vec2 aArt;
@@ -37,13 +34,10 @@ const VERTEX = /* glsl */ `
 
 const FRAGMENT = /* glsl */ `
   #define IS(id) (abs(vSurface.x - id) < 0.5)
-  const vec3 SUN = ${vec(SUN.direction)};
-  const vec3 SUN_RIGHT = ${vec(SUN.right)};
-  const vec3 SUN_UP = ${vec(SUN.up)};
-  const vec3 SUN_COLOUR = ${vec(SUN.colour)};
-
   uniform sampler2D uLight;
   uniform sampler2D uArt;
+  uniform samplerCube uEnv; // the room as the book sees it too (environment.js)
+  uniform float uFloor; // nothing is drawn below this height
   varying vec3 vWorld;
   varying vec3 vNormal;
   varying vec2 vArt;
@@ -79,18 +73,7 @@ const FRAGMENT = /* glsl */ `
     return sum;
   }
 
-  float pane(vec2 q, vec2 count, vec2 bar, float soft) {
-    vec2 a = abs(q);
-    vec2 edge = 1.0 - smoothstep(1.0 - soft, 1.0 + soft, a);
-    vec2 c = abs(fract((q * 0.5 + 0.5) * count) - 0.5);
-    vec2 cell = 1.0 - smoothstep(0.5 - bar - soft, 0.5 - bar + soft, c) * step(soft, 0.4);
-    return edge.x * edge.y * cell.x * cell.y;
-  }
-  float inSun(vec3 p, float soft) {
-    vec3 q = p - ${vec(SUN.centre)};
-    return pane(vec2(dot(q, SUN_RIGHT), dot(q, SUN_UP)) / ${vec(SUN.half)}, ${vec(SUN.panes)}, ${vec(SUN.panes.map((n, i) => (SUN.bar * n) / (4 * SUN.half[i])))}, soft);
-  }
-
+${MOON_GLSL}
   // a glossy reflection of one rectangle of light, blurrier the rougher the surface
   vec3 mirror(vec3 p, vec3 r, float rough, vec3 at, vec3 n, vec3 u, vec3 v, vec3 colour, vec2 panes) {
     float down = -dot(r, n);
@@ -110,11 +93,8 @@ const FRAGMENT = /* glsl */ `
     }
     return colour * a.x * a.y * bars;
   }
-  vec3 surroundings(vec3 r) {
-    return mix(${vec(AMBIENT.below)}, ${vec(AMBIENT.above)}, r.y * 0.5 + 0.5) * (r.z > 0.0 ? 1.0 : 0.4);
-  }
-
   void main() {
+    if (vWorld.y < uFloor) discard;
     vec3 dx = dFdx(vWorld), dy = dFdy(vWorld);
     pixel = max(length(dx), length(dy));
     vec3 n = normalize(vNormal);
@@ -124,6 +104,7 @@ const FRAGMENT = /* glsl */ `
     float seed = vSurface.y;
     vec3 albedo = vTint;
     float rough = 0.8, metal = 0.0, height = 0.0, sheen = 0.0;
+    vec3 glow = vec3(0.0);
 
     if (IS(${float(SURFACE.wood)})) {
       vec2 q = vec2(vLocal.x * 0.42 + seed * 31.0, vLocal.y * 1.2 + vLocal.z + seed * 17.0);
@@ -193,6 +174,15 @@ const FRAGMENT = /* glsl */ `
       height = trowel * 0.03 + fbm(vWorld.xy * 14.0, 14.0) * 0.004;
       albedo *= mix(0.75, 1.15, trowel);
       rough = 0.95;
+    } else if (IS(${float(SURFACE.lantern)})) {
+      // paper lit from inside: hottest where the flame is nearest, darker over the bamboo rings
+      float ring = 0.5 - abs(fract(vLocal.y * vLocal.z) - 0.5);
+      float flame = exp(-pow((vLocal.y - 0.42) / 0.34, 2.0)) * pow(max(dot(n, view), 0.0), 0.8);
+      float fibre = mix(0.82, 1.12, fbm(vec2(vLocal.x * 60.0, vLocal.y * 9.0), 40.0));
+      glow = ${vec(LANTERN.colour)} * mix(0.045, 0.27, flame) * mix(0.5, 1.0, smoothstep(0.0, 0.13, ring)) * fibre;
+      glow *= mix(1.0, 0.04, texture2D(uArt, vArt).b);
+      albedo = vec3(0.6, 0.5, 0.36);
+      rough = 0.9;
     } else if (IS(${float(SURFACE.vinyl)})) {
       rough = 0.34;
     } else if (IS(${float(SURFACE.leaf)})) {
@@ -203,7 +193,7 @@ const FRAGMENT = /* glsl */ `
       albedo *= mix(vec3(1.0), vec3(1.5, 1.2, 0.6), smoothstep(0.72, 1.0, a) * 0.4);
       height = -(rib * 0.004 + side * 0.0012);
       rough = 0.42;
-      light *= 1.25; // sun through the leaf
+      light *= 1.25; // light through the leaf
     } else {
       albedo *= ${vec(ALBEDO[SURFACE.soil])} * mix(0.5, 1.8, fbm(vWorld.xz * 60.0, 60.0));
     }
@@ -214,36 +204,31 @@ const FRAGMENT = /* glsl */ `
     vec3 slope = sign(det) * (dFdx(height) * r1 + dFdy(height) * r2);
     vec3 bent = normalize(abs(det) * n - slope + n * 1e-9);
     // the map knows how much light arrives, not from where: nearly all of it comes from the window
-    float facing = dot(n, SUN);
-    light *= clamp((max(dot(bent, SUN), 0.0) + 0.35) / (max(facing, 0.0) + 0.35), 0.45, 1.7);
+    float facing = dot(n, MOON);
+    light *= clamp((max(dot(bent, MOON), 0.0) + 0.35) / (max(facing, 0.0) + 0.35), 0.45, 1.7);
 
     float level = dot(light, vec3(0.2126, 0.7152, 0.0722));
     float open = smoothstep(0.0, 0.32, level); // tucked-away corners reflect nothing
-    float lit = clamp((light.r / max(SUN_COLOUR.r * max(facing, 0.05), 0.01) - 0.18) * 1.6, 0.0, 1.0) * inSun(vWorld, 0.04);
+    float lit = clamp((light.b / max(MOON_COLOUR.b * max(facing, 0.05), 0.01) - 0.18) * 1.6, 0.0, 1.0) * inMoon(vWorld, 0.04);
 
     vec3 r = reflect(-view, bent);
     float grazing = pow(1.0 - clamp(dot(bent, view), 0.0, 1.0), 5.0);
     vec3 f0 = mix(vec3(0.04), albedo, metal);
     vec3 fresnel = f0 + (max(vec3(1.0 - rough), f0) - f0) * grazing;
-    vec3 shine = surroundings(r) * 1.4 + light * (0.25 + metal * 0.35);
-    ${AREA_LIGHTS.map((l, i) => `shine += mirror(vWorld, r, rough, ${vec(l.position)}, ${vec(l.normal)}, ${vec(l.u)}, ${vec(l.v)}, ${vec(l.colour)}, ${i ? "vec2(1.0)" : vec(SUN.panes)});`).join("\n    ")}
-    // the sun itself, as a highlight
-    vec3 h = normalize(SUN + view);
+    vec3 shine = textureLod(uEnv, r, rough * 6.0).rgb * 0.5 + light * (0.25 + metal * 0.35);
+    ${AREA_LIGHTS.map((l, i) => `shine += mirror(vWorld, r, rough, ${vec(l.position)}, ${vec(l.normal)}, ${vec(l.u)}, ${vec(l.v)}, ${vec(l.colour)}, ${i ? "vec2(1.0)" : vec(MOON.panes)});`).join("\n    ")}
+    // the moon itself, as a highlight
+    vec3 h = normalize(MOON + view);
     float a2 = pow(max(rough, 0.12), 4.0);
     float nh = max(dot(bent, h), 0.0);
     float d = nh * nh * (a2 - 1.0) + 1.0;
     float glint = a2 / (3.14159 * d * d) * 0.25 / max(0.15, dot(h, view));
 
     vec3 colour = albedo * (1.0 - metal) * light;
-    colour += fresnel * (shine * open + SUN_COLOUR * 3.14159 * min(glint, 6.0) * lit * max(facing, 0.0));
+    colour += fresnel * (shine * open + MOON_COLOUR * 3.14159 * min(glint, 6.0) * lit * max(facing, 0.0));
     colour += sheen * albedo * light * pow(1.0 - max(dot(n, view), 0.0), 3.0);
 
-    // dust in the sunbeams between here and the camera
-    float path = min(length(cameraPosition - vWorld), 14.0);
-    float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-    float beam = 0.0;
-    for (int i = 0; i < 24; i++) beam += inSun(vWorld + view * path * (float(i) + jitter) / 24.0, 0.06);
-    colour += SUN_COLOUR * beam / 24.0 * path * 0.00035;
+    colour += glow;
 
     // the tone curve washes bright colours out; give it richer ones to start with
     float grey = dot(colour, vec3(0.2126, 0.7152, 0.0722));
@@ -255,9 +240,9 @@ const FRAGMENT = /* glsl */ `
 
 // Made without its pictures, so the shader can be built while they are still loading.
 export const createLibraryMaterial = () =>
-  new ShaderMaterial({ uniforms: { uLight: { value: null }, uArt: { value: null } }, vertexShader: VERTEX, fragmentShader: FRAGMENT, side: 2 });
+  new ShaderMaterial({ uniforms: { uLight: { value: null }, uArt: { value: null }, uEnv: { value: null }, uFloor: { value: -100 } }, vertexShader: VERTEX, fragmentShader: FRAGMENT, side: 2 });
 
-export const paintLibrary = (material, lightImage, spineSheet, anisotropy) => {
+export const paintLibrary = (material, lightImage, spineSheet, environment, anisotropy) => {
   const light = new Texture(lightImage);
   light.colorSpace = SRGBColorSpace;
   light.generateMipmaps = false; // charts sit side by side: a mipmap would mix them
@@ -269,4 +254,5 @@ export const paintLibrary = (material, lightImage, spineSheet, anisotropy) => {
   art.anisotropy = anisotropy;
   material.uniforms.uLight.value = light;
   material.uniforms.uArt.value = art;
+  material.uniforms.uEnv.value = environment;
 };

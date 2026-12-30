@@ -1,6 +1,6 @@
 # Developer Chronicles, Vol. 01
 
-An interactive 3D portfolio for **Mohith Sai Vulisi**, built as a manga volume (tankōbon) on a library shelf. Take the glowing green book, open it, and read it right to left.
+An interactive 3D portfolio for **Mohith Sai Vulisi**, built as a manga volume (tankōbon) on a library shelf that stands in a pool of ink on a rainy night. Take the glowing green book, open it, and read it right to left.
 
 Vite · React 18 · React Three Fiber · drei · GSAP · Zustand · Tailwind. No backend; every page, cover and sound is generated in code from the content file and the pictures in `public/assets`.
 
@@ -59,20 +59,35 @@ src/scene/HeroBook.jsx     covers, leaves, paper blocks, picking, drag/swipe/pin
 src/scene/Leaf.jsx         page material: curl shader spliced into MeshStandardMaterial
 src/shaders/pageCurl.*     exact arc-length curl (no stretching, no self-intersection)
 src/scene/CameraRig.jsx    P(s) = lerp + arc·sin(πs), T(s) = lerp; lookAt, never Euler tweens
-src/scene/Bookshelf.jsx    puts the library and its dust in the scene
+src/scene/Bookshelf.jsx    puts the library in the scene
 src/scene/library/         the library: geometry.js models it, lights.js lights it, material.js draws the surfaces, spines.js letters the books
+src/scene/Pond.jsx         the pool: wave simulation, and the water that mirrors the room
+src/scene/Rain.jsx         instanced rain and splashes (rainfall.js says where and when each drop lands)
+src/scene/Maple.jsx        instanced maple leaves, falling and afloat
+src/scene/Sparks.jsx       the sparks around the book, simulated on the GPU
+src/scene/environment.js   the room as a cube map, for image-based light
+src/scene/shadow.js        the moon's shadow map of the book, for every shader that needs it
+src/scene/grade.js         tone mapping and colour grade
 tools/bake/                path-traces the library's light map (see "Baked light")
-src/scene/Effects.jsx      the render pipeline: cached room, reprojection, focus pull, adaptive resolution
+src/scene/Effects.jsx      the render pipeline: cached room, reflection, bloom, mist, motion blur, focus pull, adaptive resolution
 src/textures/              canvas manga renderer, cover/spine art, sliding-window texture cache
 src/audio/sfx.js           Web Audio foley (paper, cover, stamps) with panning and room reverb
 src/ui/                    HUD, fore-edge navigator, plain version, cursor
 ```
 
-### Why it runs at 60 fps on integrated graphics
+### How it stays fast on integrated graphics
 
-The library never changes, so it is not redrawn. On load it is rendered once per viewpoint (on the shelf, and in front of it) into a colour + depth texture, with a surface shader that would be far too expensive to run every frame. Each frame paints that capture on a single quad, reprojected through the plane of the shelf so mouse sway, page pans and pinch zoom stay correct, and writes its depth so the live book and dust are still hidden behind the shelf where they should be. Only the book, its glow and the dust are drawn for real. While the camera flies between the two viewpoints, both captures are projected onto the shelf's real geometry without any lighting, so the flight runs at full resolution.
+The library never changes, so it is not redrawn. On load it is rendered once per viewpoint (on the shelf, and in front of it, each also from under the pool for the reflection) into an HDR colour + depth texture, with a surface shader that would be far too expensive to run every frame. Bloom and the colour grade are worked into that capture too. Each frame paints it on a single quad, reprojected through the plane of the shelf so mouse sway, page pans and pinch zoom stay correct, and writes its depth so live things are still hidden behind the shelf where they should be. Only the book, the pool, the rain, the leaves and the sparks are drawn for real.
 
-Depth of field is a blurred copy of the near capture, so the focus pull on arrival is a crossfade. The glow around the spine is an additive halo rather than a bloom pass, tone mapping (AgX) happens in the renderer, and grain and vignette are CSS layers. Measured on integrated graphics at 2000×1125: 71 ms per frame before, about 8 ms on the shelf and 12 ms while reading after.
+The rest is kept small:
+
+- **Reflection:** the scene seen from a camera mirrored under the pool, at under half size. The water looks it up along each rippled ray.
+- **Bloom and mist:** a quarter size, added up into one texture that is laid over the picture once. The mist is marched through the moon's shadow map, so the book cuts a shaft out of it.
+- The reflection and the light take turns, one per frame, and the shadow map is only redrawn while the book is out of its slot.
+- **Motion blur** only runs while the camera flies, and only on the room; the book stays sharp. Both captures are projected onto the shelf's real geometry then, without any lighting.
+- Bloom, mist and rain fade out as the reading lamp comes on. Pages are not tone mapped or graded, so they look the way they were drawn.
+
+Depth of field is a blurred copy of the near capture, so the focus pull on arrival is a crossfade. Grain and vignette are CSS layers.
 
 Photos are inked and the first spreads uploaded behind the loader; later pages render in idle time and wait while a page is turning, so a turn never stalls. If the frame rate drops, only the canvas resolution adapts; textures are never rebuilt.
 
@@ -86,7 +101,7 @@ The spine's pulse follows `I(t) = 1.8 + 2.4(1 + sin ωt)/2`, with ω easing betw
 
 ### Baked light
 
-Sunlight through the window bars, soft shadows and the colour that bounces between the books are traced ahead of time by a small path tracer and saved as `public/assets/library-light.webp`. Changing the shape, place or colour of anything in `geometry.js`, or anything in `lights.js`, needs a new bake, or shadows fall where things used to be:
+Moonlight through the window bars, the paper lantern, soft shadows and the colour that bounces between the books are traced ahead of time by a small path tracer and saved as `public/assets/library-light.webp`. Changing the shape, place or colour of anything in `geometry.js`, or anything in `lights.js`, needs a new bake, or shadows fall where things used to be:
 
 ```bash
 node tools/bake/bake.mjs      # needs gcc and ffmpeg; about 6 minutes on a 4-core laptop. "bake.mjs 4" gives a rough one in 90 seconds
@@ -98,6 +113,6 @@ node tools/bake/bake.mjs      # needs gcc and ffmpeg; about 6 minutes on a 4-cor
 - Clicks and hovers are resolved on the resting page planes, so a page cannot be clicked while it is mid-turn.
 - Pages render on the client the first time a spread comes near; on a slow phone a far jump can show plain paper for a moment before the ink lands.
 - The cached room only holds what each viewpoint could see. The flight to and from the shelf is covered by the two captures; a new, larger camera move would need its own capture.
-- The live hero book is not in the room captures or the light map, so on the shelf it does not shade its neighbours.
+- The live hero book is not in the light map. In flight it shades the room through the moon's shadow map; the lantern casts no live shadow.
 - Page art uses Google Fonts. Offline, the canvas falls back to system fonts.
 - Turning very fast lets several curling leaves overlap briefly in the air.

@@ -7,7 +7,7 @@ import { book, motion, PHASE, useStore } from "../store/useStore";
 import { leafBackPage, leafFrontPage } from "../content/layout";
 import { portfolio } from "../content/portfolio";
 import { sfx } from "../audio/sfx";
-import { BOOK, SHELF } from "./metrics";
+import { AIR, BOOK, SHELF } from "./metrics";
 
 // ── easing ──────────────────────────────────────────────────────────────────
 
@@ -63,9 +63,9 @@ export const BOOK_POSES = {
     quaternion: quat(0, -Math.PI / 2, 0)
   },
   // a touch high and back, leaving room under the cover for the prompt
-  inspect: { position: new Vector3(0, 0.13, -0.42), quaternion: quat(0.05, -0.26, 0.02) },
-  reading: { position: new Vector3(0, -0.02, 0), quaternion: quat(-0.1, 0, 0) },
-  back: { position: new Vector3(0, 0.13, -0.42), quaternion: quat(0.05, 0.26, -0.02) }
+  inspect: { position: new Vector3(0, AIR + 0.13, -0.42), quaternion: quat(0.05, -0.26, 0.02) },
+  reading: { position: new Vector3(0, AIR - 0.02, 0), quaternion: quat(-0.1, 0, 0) },
+  back: { position: new Vector3(0, AIR + 0.13, -0.42), quaternion: quat(0.05, 0.26, -0.02) }
 };
 
 export const SHELF_SLIDE = 0.4; // 3.5 cm at tankobon scale
@@ -89,8 +89,8 @@ const CAMERA_POSES = {
     out.t.copy(T0);
   },
   inspect: (out) => {
-    out.p.set(0, 0, Math.max(3.8, fitDistance(BOOK.coverW * 1.45, BOOK.coverH * 1.3)));
-    out.t.set(0, 0, 0);
+    out.p.set(0, AIR, Math.max(3.8, fitDistance(BOOK.coverW * 1.45, BOOK.coverH * 1.3)));
+    out.t.set(0, AIR, 0);
   },
   reading: (out, options = {}) => {
     const state = useStore.getState();
@@ -103,8 +103,8 @@ const CAMERA_POSES = {
     const y = between ? -0.05 : -0.13;
     const d = fitDistance(width, BOOK.pageH * (between ? Math.max(1.3, 1.05 / (1 - 144 / viewport.height)) : 1.3));
     const x = singlePage ? (pageSide === "right" ? 1 : -1) * BOOK.pageW * 0.5 : 0;
-    out.p.set(x, d * 0.1 + y + 0.03, d);
-    out.t.set(x, y, 0);
+    out.p.set(x, AIR + d * 0.1 + y + 0.03, d);
+    out.t.set(x, AIR + y, 0);
   },
   back: (out) => CAMERA_POSES.inspect(out)
 };
