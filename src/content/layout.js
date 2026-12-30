@@ -72,7 +72,7 @@ const hackathonPages = (hacks, photo, compact) => {
     { kind: "heading", rect: column(side, 48, 90), data: { title: "Hackathons" } },
     {
       kind: "prize",
-      rect: bleed(146, compact ? 800 : 470),
+      rect: bleed(146, compact ? 800 : 522), // down to and including its "Open"
       data: { ...first, src: photo ?? first.images?.[0] },
       action: { type: "hackathon", item: first },
       label: `Hackathon: ${first.name}${first.note ? `, ${first.note}` : ""}`

@@ -33,7 +33,7 @@ import { portfolio } from "../content/portfolio";
 import { BOOK } from "./metrics";
 import { createLeafGeometry, createPageMaterial, GUTTER_BULGE, Leaf } from "./Leaf";
 import { activateHit, attachTextures, beginDrag, cardOf, director, dragTo, endDrag, isInking, isTurning, peel, settlePeel, SHELF_SLIDE } from "./director";
-import { sceneParts } from "./registry";
+import { LAYER } from "./registry";
 import { TextureManager } from "../textures/TextureManager";
 import { COVER_WINDOW, renderBackCoverArt, renderCoverArt, renderSpineArt } from "../textures/proceduralArt";
 import { pageTextureHeight, qualitySettings } from "../utils/device";
@@ -274,12 +274,10 @@ export function HeroBook() {
   const halo = useRef();
 
   useEffect(() => {
-    sceneParts.hero = root.current;
-    sceneParts.halo = halo.current;
-    return () => {
-      sceneParts.hero = null;
-      sceneParts.halo = null;
-    };
+    // the boards and the block cast the book's shadow; the leaves lie on them, and shade each other in their own shader
+    root.current.traverse((o) => {
+      o.castShadow = o.isMesh && o.frustumCulled;
+    });
   }, []);
 
   const manager = useMemo(
@@ -943,7 +941,7 @@ export function HeroBook() {
 
   return (
     <>
-      <mesh ref={halo} geometry={parts.haloPlane} material={parts.halo} renderOrder={10} frustumCulled={false} />
+      <mesh ref={halo} geometry={parts.haloPlane} material={parts.halo} layers={LAYER.halo} renderOrder={10} frustumCulled={false} />
       <group ref={root} onPointerEnter={onOver} onPointerLeave={onOut} onClick={onClick}>
         <group ref={body}>
           {/* front cover */}

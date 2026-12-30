@@ -26,7 +26,9 @@ export const maxDpr = () => Math.min(window.devicePixelRatio || 1, 2);
 // Side of the loading circle's canvas in CSS pixels; the ink opening starts from it.
 export const ensoSize = (width, height) => Math.min(380, Math.min(width, height) * 0.62);
 
-// "high" | "medium" | "low": decides page texture size and dust.
+// "high" | "medium" | "low": decides page texture size and how much weather there is.
+// pool, sparks = texels across their simulations; mist = steps along each ray;
+// reflection = resolution of the mirrored view, as a part of the picture's.
 // Chosen once at load; frame-rate dips only lower the canvas resolution.
 export const initialQuality = () => {
   if (isMobile()) return "medium";
@@ -48,9 +50,9 @@ export const QUALITY_ORDER = ["low", "medium", "high"];
 
 export const qualitySettings = (tier) =>
   ({
-    high: { pageTexture: 2048, dust: 700 },
-    medium: { pageTexture: 1536, dust: 450 },
-    low: { pageTexture: 1536, dust: 200 }
+    high: { pageTexture: 2048, rain: 620, pool: 512, leaves: 44, sparks: 64, mist: 14, reflection: 0.45 },
+    medium: { pageTexture: 1536, rain: 360, pool: 256, leaves: 30, sparks: 40, mist: 9, reflection: 0.35 },
+    low: { pageTexture: 1536, rain: 220, pool: 256, leaves: 20, sparks: 32, mist: 6, reflection: 0.3 }
   })[tier];
 
 export const storage = {

@@ -1151,7 +1151,7 @@ const DRAW = {
   prize(g, { data }, r) {
     const [left, right] = margins(g);
     const compact = g.page.compact;
-    const edge = r.y + (compact ? sx(g, 400) : r.h * 0.6);
+    const edge = r.y + (compact ? sx(g, 400) : r.h * 0.54);
     panel(g, [[-20, r.y + sx(g, 24)], [g.W + 20, r.y - sx(g, 6)], [g.W + 20, edge - sx(g, 26)], [-20, edge + sx(g, 22)]], (box) => print(g, data.src, box, { focus: [0.5, 0.45], zoom: compact ? 1 : 1.02 }));
     const { ctx } = g;
     if (data.badge) {

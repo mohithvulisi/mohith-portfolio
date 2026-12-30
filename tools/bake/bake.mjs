@@ -17,7 +17,7 @@ const samples = process.argv[2] ?? "100";
 // vite resolves the app's own imports, so the baker sees exactly what the site draws
 const vite = await createServer({ root, configFile: false, appType: "custom", server: { middlewareMode: true, hmr: false, ws: false }, optimizeDeps: { noDiscovery: true } });
 const { createLibrary, LIGHTMAP_SIZE, LIGHTMAP_WHITE, ALBEDO } = await vite.ssrLoadModule("/src/scene/library/geometry.js");
-const { SUN, AREA_LIGHTS, AMBIENT } = await vite.ssrLoadModule("/src/scene/library/lights.js");
+const { MOON, AREA_LIGHTS, AMBIENT } = await vite.ssrLoadModule("/src/scene/library/lights.js");
 const { geometry } = createLibrary();
 await vite.close();
 
@@ -27,9 +27,9 @@ for (let i = 0; i < position.count; i += 1) {
   for (let k = 0; k < 3; k += 1) albedo[i * 3 + k] = aTint.array[i * 3 + k] * ALBEDO[aSurface.array[i * 2]][k];
 }
 const floats = (...values) => new Float32Array(values.flat());
-const sun = floats(SUN.direction, SUN.right, SUN.up, SUN.centre, SUN.half, SUN.panes, SUN.bar, SUN.blur, SUN.colour);
+const moon = floats(MOON.direction, MOON.right, MOON.up, MOON.centre, MOON.half, MOON.panes, MOON.bar, MOON.blur, MOON.colour);
 const areas = floats(...AREA_LIGHTS.map((l) => [l.position, l.normal, l.u, l.v, l.colour].flat()));
-const parts = [new Uint32Array([position.count, geometry.index.count / 3, LIGHTMAP_SIZE, AREA_LIGHTS.length]), sun, floats(AMBIENT.above, AMBIENT.below), areas, position.array, normal.array, albedo, aLight.array, geometry.index.array];
+const parts = [new Uint32Array([position.count, geometry.index.count / 3, LIGHTMAP_SIZE, AREA_LIGHTS.length]), moon, floats(AMBIENT.above, AMBIENT.below), areas, position.array, normal.array, albedo, aLight.array, geometry.index.array];
 
 const work = mkdtempSync(join(tmpdir(), "bake-"));
 const run = (command, ...args) => execFileSync(command, args, { stdio: "inherit" });

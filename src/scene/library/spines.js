@@ -156,5 +156,11 @@ export const renderSpineSheet = (books, sheet, width) => {
     }
     ctx.restore();
   });
+
+  // "book", brushed on the lantern
+  const { x, y, w, h } = sheet.kanji;
+  ctx.fillStyle = INK;
+  ctx.font = `400 ${w * 0.8 * scale}px ${FONT.kanji}`;
+  ctx.fillText("本", (x + w / 2) * scale, (y + h / 2) * scale);
   return canvas;
 };

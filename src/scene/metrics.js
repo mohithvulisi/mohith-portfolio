@@ -16,6 +16,9 @@ export const BOOK = {
   totalT: blockT + coverT * 2
 };
 
+export const WATER = -0.45; // the pool of ink the library stands in; nothing below it is modelled
+export const AIR = 0.8; // how high above the origin the book is held, so it clears the pool
+
 // Where the hero volume lives on the shelf and where it is inspected.
 export const SHELF = {
   front: -0.6, // z of the shelf's front edge

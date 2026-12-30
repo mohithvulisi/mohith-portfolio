@@ -6,7 +6,7 @@ import { DataTexture, LinearFilter, Mesh, PlaneGeometry, RepeatWrapping, RGBAFor
 const NOISE = 256;
 
 // Tileable fractal noise: r = broad blots, g = paper fibre.
-const noiseTexture = () => {
+export const noiseTexture = () => {
   const fractal = (cells, octaves) => {
     const out = new Float32Array(NOISE * NOISE);
     let weight = 0.5;

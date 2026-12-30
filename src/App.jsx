@@ -1,6 +1,7 @@
 import { Suspense, useEffect, useMemo } from "react";
 import { Canvas } from "@react-three/fiber";
-import { AgXToneMapping } from "three";
+import { CustomToneMapping, PCFShadowMap } from "three";
+import "./scene/grade";
 import { useStore } from "./store/useStore";
 import { Scene } from "./scene/Scene";
 import { director } from "./scene/director";
@@ -78,11 +79,12 @@ export default function App() {
       <div className="stage" aria-hidden={plain}>
         <Canvas
           dpr={maxDpr()}
+          shadows={{ type: PCFShadowMap }}
           frameloop={plain ? "never" : "always"}
           camera={{ fov: 38, near: 0.05, far: 80, position: [4.2, 1.8, 7.5] }}
           gl={{ antialias: true, powerPreference: "high-performance", stencil: false }}
           onCreated={({ gl }) => {
-            gl.toneMapping = AgXToneMapping;
+            gl.toneMapping = CustomToneMapping; // AgX with the colour grade, see grade.js
             gl.toneMappingExposure = 1.05;
           }}
           aria-label="A 3D library shelf holding the portfolio volume"
